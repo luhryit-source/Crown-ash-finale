@@ -227,8 +227,11 @@ function writeMember(uid, op, id, data, cur) {
   if (op !== 'upd' || !cur) bad();
   const keys = Object.keys(data);
   if (self) { // you may only send or withdraw your own join request
-    if (!keys.length || !keys.every(k => k === 'pending') || cur.role === 'king') bad();
-    return Object.assign({}, cur, { pending: pendingOf(data.pending) });
+    if (!keys.length || !keys.every(k => k === 'pending' || k === 'house') || cur.role === 'king') bad();
+    const out = Object.assign({}, cur);
+    if (keys.includes('pending')) out.pending = pendingOf(data.pending);
+    if (keys.includes('house')) { const h = data.house; if (!h || !Number.isFinite(h.x) || !Number.isFinite(h.z) || Math.abs(h.x) > 5000 || Math.abs(h.z) > 5000) bad(); out.house = { x: Math.round(h.x), z: Math.round(h.z) }; }
+    return out;
   }
   // the king of that kingdom answers a pending request, and nothing else
   if (kingOf(cur.kingdom) !== uid || !cur.pending || !keys.length || !keys.every(k => ['pending', 'faction', 'chief'].includes(k)) || data.pending !== null) bad();
@@ -334,7 +337,7 @@ const emailOk = e => typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@
 async function api(req, res, url) {
   const send = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
   const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-  if (url === '/api/health') return send(200, { ok: true, app: 'crown-ash' });
+  if (url === '/api/health') return send(200, { ok: true, app: 'crown-ash', now: Date.now() });
   try {
     if (req.method === 'POST' && (url === '/api/register' || url === '/api/login')) {
       if (limited(ip)) return send(429, { error: 'Too many attempts. Wait a few minutes.' });
