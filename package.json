@@ -4,7 +4,7 @@
   "private": true,
   "description": "Crown & Ash 3D: multiplayer server with email/password accounts",
   "main": "server.js",
-  "scripts": { "start": "node server.js", "dev": "node server.js", "test": "node test/e2e.js" },
+  "scripts": { "prestart": "node scripts/sync-public.js", "start": "node server.js", "dev": "node server.js", "test": "node test/e2e.js" },
   "engines": { "node": ">=18" },
   "dependencies": { "pg": "^8.11.5", "ws": "^8.17.0" }
 }
