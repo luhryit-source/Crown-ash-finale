@@ -63,6 +63,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #title #goal{color:var(--gold);opacity:1;font-size:10px;font-weight:600;margin-top:1px}
 #card{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;z-index:9;background:rgba(20,16,14,.82)}
 #card.lose{background:rgba(60,8,6,.86)}
+#card{overflow-y:auto;justify-content:safe center}#card>*{flex-shrink:0}
 #card h2{margin:0;font-size:32px;font-weight:700;color:var(--gold);letter-spacing:.5px}
 #card.lose h2{color:#ff8a78}
 #card p{margin:0 0 8px;font-size:14px;max-width:300px;line-height:1.4}
@@ -2646,14 +2647,25 @@ function carGo(d,fare){
   if(coin<fare){capMsg='Not enough coin: the fare is '+fare+'.';capT=4;return;}
   spend(fare,'fare');if(mounted)mountEl.click();car.go={x:d.x,z:d.z,name:d.label,path:d.path,pi:1};car.v=0;carOn=true;hero.visible=false;carNetT=0;
   capMsg='Fare paid: '+fare+' coin. The carriage rolls out for '+d.label+'.';capT=4;save();}
+let ridePick=false;
+function carCall(){
+  if(!home)return;
+  if(inside||jailT){capMsg='Step outside to call a carriage.';capT=4;return;}
+  if(carOn){capMsg='You are already riding.';capT=3;return;}
+  const hx=hero.position.x,hz=hero.position.z;
+  if(Math.hypot(hx-car.x,hz-car.z)<9){capMsg='Your carriage is here. Tap Board.';capT=3;return;}
+  let o=carOff(hx+6,hz);if(Math.hypot(o.x-hx,o.z-hz)>8.5)o={x:hx+6,z:hz};
+  car.go={x:o.x,z:o.z,name:'you',path:carRoute(car.x,car.z,o.x,o.z),pi:1,call:true};car.v=0;carNetT=0;
+  capMsg='Carriage called. Wait here and it will come to you.';capT=5;}
+{const b=document.createElement('button');b.textContent='Call carriage';b.addEventListener('click',()=>{document.getElementById('menu').style.display='none';carCall();});const hb=document.getElementById('home');hb.parentNode.insertBefore(b,hb);}
 carBtn.addEventListener('click',()=>{
   if(!home||inside||carOn||jailT||cardOpen)return;
   const dd=q=>{const o=carSpot(q);return Math.hypot(o.x-car.x,o.z-car.z);},nr=SEATS.reduce((b,q)=>dd(q)<dd(b)?q:b);
   const fare=()=>1;
   const dests=SEATS.filter(q=>q!==nr).map(q=>{const o=carSpot(q);return{name:q.name+(q===home?' (home)':''),x:o.x,z:o.z,label:q.name};});
-  if(rxOpen()){const o=carOff(rx.x,rx.z);dests.push({name:'The relic: '+RXTYPES[rx.k][0],x:o.x,z:o.z,label:'the relic'});}
+  for(const p of places()){if(p.k==='castle'||p.s==='Carriage')continue;const o=carOff(p.x,p.z);dests.push({name:p.name,x:o.x,z:o.z,label:p.name});}
   for(const d of dests){d.path=carRoute(car.x,car.z,d.x,d.z);d.len=0;for(let i=1;i<d.path.length;i++)d.len+=Math.hypot(d.path[i].x-d.path[i-1].x,d.path[i].z-d.path[i-1].z);}
-  showCard('win','Royal Carriage','Fares are paid in coin. You have '+Math.floor(coin)+'.',[...dests.map(d=>{const f=fare(d);return[d.name+' · '+f+' coin',()=>carGo(d,f)];}),['Stay here',()=>{}]]);
+  showCard('win','Royal Carriage','Fares are paid in coin. You have '+Math.floor(coin)+'.',[...dests.map(d=>{const f=fare(d);return[d.name+' · '+f+' coin',()=>carGo(d,f)];}),['Any spot on the map · 1 coin',()=>{setBig(true);ridePick=true;capMsg='Tap the map where you want to go.';capT=5;}],['Stay here',()=>{}]]);
 });
 function carMark(g,X,Z,r){try{if(inside||!home)return;g.fillStyle='#f2cf82';g.strokeStyle='#26140a';g.lineWidth=2;g.beginPath();g.arc(X(car.x),Z(car.z),r,0,6.283);g.fill();g.stroke();}catch(e){}}
 function carTick(dt){
@@ -2666,14 +2678,16 @@ function carTick(dt){
   if(car.go){
     const P=car.go.path,fin=!P||car.go.pi>=P.length-1,tg=P?P[Math.min(car.go.pi,P.length-1)]:car.go;
     const dx=tg.x-car.x,dz=tg.z-car.z,d=Math.hypot(dx,dz);
-    car.v=Math.min(38,car.v+30*dt,fin?6+d*1.5:(d<10?16:38));
+    car.v=Math.min(28,car.v+22*dt,fin?6+d*1.5:(d<10?12:28));
     if(!fin&&d<2.5){car.go.pi++;}
+    else if(d<1.5&&car.go.call){capMsg='Your carriage has arrived. Tap Board.';capT=5;car.go=null;car.v=0;carNetT=0;save();}
     else if(d<1.5){car.x=car.go.x;car.z=car.go.z;if(Math.hypot(car.x-(home.cx+30),car.z-(home.cz+10))<3)car.h=0;carOn=false;hero.visible=true;
       hero.position.set(car.x+Math.cos(car.h)*5,0,car.z-Math.sin(car.h)*5);collide(hero.position,true);
       capMsg='Arrived at '+car.go.name+'. The carriage waits for you.';capT=5;car.go=null;car.v=0;carNetT=0;save();}
     else{const s2=Math.min(d,car.v*dt);car.x+=dx/d*s2;car.z+=dz/d*s2;let df=Math.atan2(dx,dz)-car.h;df=Math.atan2(Math.sin(df),Math.cos(df));car.h+=df*Math.min(1,dt*4);
-      hero.position.set(car.x,0,car.z);
-      let dy=car.h+Math.PI-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*1.5);car.leg+=dt*car.v*.35;}
+      if(!car.go.call){hero.position.set(car.x,0,car.z);
+        let dy=car.h+Math.PI-yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));yaw+=dy*Math.min(1,dt*1.5);}
+      car.leg+=dt*car.v*.35;}
   }
   const sw=car.go?Math.sin(car.leg)*.5:0;carLegs.forEach((l,i)=>l.rotation.x=(i%2?-sw:sw));
   carG.position.set(car.x,0,car.z);carG.rotation.y=car.h;
@@ -2771,11 +2785,14 @@ function navMark(g,X,Z,r){try{
   g.strokeStyle='#ffd45a';g.lineWidth=Math.max(2,r*.45);g.beginPath();g.arc(X(t.x),Z(t.z),r*1.9,0,7);g.stroke();}catch(e){}}
 bigEl.querySelector('h3').textContent='Map: tap anywhere for an arrow, tap it again to remove';
 const bmClear=document.createElement('button');bmClear.textContent='Remove arrow';bmClear.style.display='none';bmClear.style.marginRight='8px';document.getElementById('bmclose').insertAdjacentElement('beforebegin',bmClear);
-function clearNav(){nav=null;navEl.style.display='none';}
+document.getElementById('bmclose').addEventListener('click',()=>{ridePick=false;});
+function clearNav(){ridePick=false;nav=null;navEl.style.display='none';}
 bmClear.addEventListener('click',()=>{clearNav();bmClear.style.display='none';setBig(false);capMsg='Arrow removed.';capT=2;});
 bc.addEventListener('click',e=>{
   const r=bc.getBoundingClientRect(),W=640,H=512,px=(e.clientX-r.left)/r.width*W,pz=(e.clientY-r.top)/r.height*H;
   const mx=x=>(x-WORLD.x0)/WORLD.w*W,mz=z=>(z-WORLD.z0)/WORLD.h*H;
+  if(ridePick){ridePick=false;setBig(false);const o=carOff(clampN(WORLD.x0+px/W*WORLD.w,-420,420),clampN(WORLD.z0+pz/H*WORLD.h,-320,320));
+    carGo({x:o.x,z:o.z,label:'your chosen spot',path:carRoute(car.x,car.z,o.x,o.z)},1);return;}
   let best=null,bd=46;
   for(const q of places()){const d=Math.hypot(mx(q.mx===undefined?q.x:q.mx)-px,mz(q.mz===undefined?q.z:q.mz)-pz);if(d<bd){bd=d;best=q;}}
   // tapping the spot that already has the arrow takes the arrow away
