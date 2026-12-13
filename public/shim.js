@@ -115,7 +115,8 @@
 
   /* ---- boot ---- */
   function boot() {
-    api('GET', '/api/health').then(function (h) { return h && h.j && h.j.app === 'crown-ash'; }, function () { return false; }).then(function (online) {
+    var t0 = Date.now();
+    api('GET', '/api/health').then(function (h) { if (h && h.j && h.j.now) { var off = h.j.now + (Date.now() - t0) / 2 - Date.now(); window.CA_NOW = function () { return Date.now() + off; }; } return h && h.j && h.j.app === 'crown-ash'; }, function () { return false; }).then(function (online) {
       if (!online) { startGame(); return; } // no server here: the game runs solo on this device
       var chain = token ? api('GET', '/api/me').then(function (r) { if (r.ok) uid = r.j.uid; else { token = ''; try { _rm.call(localStorage, TK); } catch (e) {} } }) : Promise.resolve();
       chain.then(function () { return uid ? null : loginUI(); }).then(function () { return api('GET', '/api/save'); }).then(function (sv) {
