@@ -108,17 +108,18 @@ const RG={};// hoisted: texBox/roundGeo run before the old declaration spot
 const KS=4;
 const RW=157.5*KS+47.5,ZM=20,ZB=97.5*KS+112;                  // highway ring half-width, middle road z, bottom road z
 const WORLD={x0:-(RW+82),x1:RW+82,z0:-(102.5*KS+195),z1:ZB+108};WORLD.w=WORLD.x1-WORLD.x0;WORLD.h=WORLD.z1-WORLD.z0;WORLD.zc=(WORLD.z0+WORLD.z1)/2;
-const CELL=160,CELLR=430,CELLS=[];// scenery is built in chunks and only the chunks near the hero are drawn
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const PHONE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches); // phones get lighter graphics to stay cool
+const CELL=160,CELLR=PHONE?320:430,CELLS=[];// scenery is built in chunks and only the chunks near the hero are drawn
+const renderer=new THREE.WebGLRenderer({antialias:!PHONE});
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0; // filmic highlights instead of hard clipping
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PHONE?1.25:2));
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(),SKY=0xe9b27a;
 scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,90,330);
 // ===== REALISM PASS: procedural textures, real sun shadows, sky dome, clouds, stars =====
 // (everything here is optional polish: if anything throws, the game still runs without it)
 const RR={ok:false,shadows:true,acc:0,n:0,last:0};
-const maxAniso=(renderer.capabilities&&renderer.capabilities.getMaxAnisotropy)?Math.min(8,renderer.capabilities.getMaxAnisotropy()):1;
+const maxAniso=(renderer.capabilities&&renderer.capabilities.getMaxAnisotropy)?Math.min(PHONE?2:8,renderer.capabilities.getMaxAnisotropy()):1;
 function hash2(x,y,s){let h=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1442695041))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295;}
 function vnoise(x,y,s,per){
   const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,w=a=>((a%per)+per)%per;
@@ -203,8 +204,8 @@ function scatterGround(){
     RR.tufts.push([m,src]);return m;};
   RR.tufts=[];
   const far=()=>{let x,z;do{x=WORLD.x0+6+Math.random()*(WORLD.w-12);z=WORLD.z0+6+Math.random()*(WORLD.h-12);}while(SEATS.some(q=>Math.hypot(x-q.cx,z-q.cz)<95));return[x,z];};
-  place(g,blades(ground.material),9500,far,0,1.1);
-  SEATS.forEach((q,i)=>place(g,blades(discs[i][0].material),900,clump(q.cx,q.cz,93),.1,1));
+  place(g,blades(ground.material),PHONE?3000:9500,far,0,1.1);
+  SEATS.forEach((q,i)=>place(g,blades(discs[i][0].material),PHONE?350:900,clump(q.cx,q.cz,93),.1,1));
   const stone=new THREE.MeshLambertMaterial({color:0x8d877c});
   SEATS.forEach(q=>place(new THREE.IcosahedronGeometry(.4,0),stone,90,clump(q.cx,q.cz,93),.15,1));
 }
@@ -231,7 +232,7 @@ function initRealism(){
       fragmentShader:`uniform vec3 top,bot,sunDir,moonDir,cloudCol;uniform float sunAmt,moonAmt,time;varying vec3 vd;
 float h(vec2 p){p=mod(p,289.0);vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float t=0.0,a=.5;for(int i=0;i<5;i++){t+=a*n(p);p=p*2.03+17.0;a*=.5;}return t;}
+float fbm(vec2 p){float t=0.0,a=.5;for(int i=0;i<3;i++){t+=a*n(p);p=p*2.03+17.0;a*=.5;}return t;}
 void main(){vec3 d=normalize(vd);vec3 c=mix(bot,top,smoothstep(-.02,.55,d.y));
   float s=max(dot(d,sunDir),0.0),m=dot(d,moonDir);
   c+=vec3(1.0,.72,.38)*(pow(s,60.0)*.3+pow(s,600.0)*.5)*sunAmt;
@@ -275,7 +276,7 @@ function realismTick(dt){
     const ma=2.2+Math.max(0,t-.62)*2.6;_moonD.set(Math.cos(ma),.38,Math.sin(ma)).normalize();
     _V.copy(_sunD).lerp(_moonD,smooth(night)).normalize();
     sun.position.copy(hp).addScaledVector(_V,130);sun.target.position.copy(hp);sun.target.updateMatrixWorld();
-    sun.castShadow=RR.shadows&&!inside;
+    sun.castShadow=RR.shadows&&!PHONE&&!inside;
     const out=!inside&&scene.fog.far>200,cp=cam.position;
     RR.dome.visible=out;RR.dome.position.copy(cp);if(RR.hillMat){RR.hillMat.color.copy(ground.material.color).multiplyScalar(.9);RR.outerMat.color.copy(ground.material.color);}
     if(out){
@@ -2862,6 +2863,7 @@ document.body.appendChild(offBtn);
 offBtn.addEventListener('click',()=>{if(mounted)mountEl.click();});
 function tick(now){
   requestAnimationFrame(tick);
+  if(PHONE&&now-last<31)return; // 30 frames a second on phones
   const dt=Math.min((now-last)/1000,0.05);last=now;
   if(home&&!cardOpen){
     let ix=joy.x+((keys.d||keys.arrowright)?1:0)-((keys.a||keys.arrowleft)?1:0);
@@ -2877,7 +2879,7 @@ function tick(now){
     }else{const rd=mounted&&!inside;legL.rotation.x=legR.rotation.x=0;armL.rotation.x=armR.rotation.x=rd?-.9:0;}
     heroEm=stepEmote(heroEm,{g:hero,arms:[armR,armL],legs:[legL,legR],noTilt:mounted},dt,mag<=0.08);
     update(dt);updateFX(dt);updateNet(dt);bgTick(dt);rxTick(dt);cvTick(dt);jbTick(dt);wrTick(dt);carTick(dt);navTick(dt);plTick(dt);ntTick(dt);hpTick(dt);plgTick(dt);ghostTick();animVillagers(dt);animAnimals(dt);animGates(dt);if(plate)plate.visible=!firstPerson;
-    miniT+=dt;if(miniT>.2){miniT=0;drawMini();}
+    miniT+=dt;if(miniT>(PHONE?.4:.2)){miniT=0;drawMini();}
   }
   else if(home&&cardOpen)updateNet(dt);
   const hx=hero.position.x,hz=hero.position.z;
