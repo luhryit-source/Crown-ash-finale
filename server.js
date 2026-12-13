@@ -147,12 +147,13 @@ function econTick() { // one game day: rent and estate in, wages out, tax in; th
     for (const [p, m] of docs) if (p.startsWith('members/') && m.kingdom === seat && isActive(p.slice(8), now)) ppl.push({ id: p.slice(8), m });
     ppl.sort((a, b) => (a.m.joined || 0) - (b.m.joined || 0) || (a.id < b.id ? -1 : 1));
     const cit = ppl.filter(x => x.m.role !== 'king' && x.id !== kd.king), day = (kd.day || 0) + 1;
-    const rate = TAX[kd.taxLevel ?? 1], wx = WAGEX[kd.wageLevel ?? 1];
-    let t = kd.treasury || 0, estate = ESTATE_BASE + ESTATE_PER * Math.min(ESTATE_MAX, ppl.length), rents = 0, taxes = 0, paid = 0, due = 0;
+    const fx = kd.warFx && kd.warFx.until > now ? kd.warFx.kind : null, atWar = !!(battle && battle.sides[seat]); // war changes daily life
+    const rate = TAX[kd.taxLevel ?? 1], wx = WAGEX[kd.wageLevel ?? 1] * (atWar ? 0.8 : 1) * (fx === 'lost' ? 0.6 : fx === 'won' ? 1.25 : 1), rentOn = fx !== 'won';
+    let t = kd.treasury || 0, estate = Math.round((ESTATE_BASE + ESTATE_PER * Math.min(ESTATE_MAX, ppl.length)) * (atWar ? 0.5 : 1) * (fx === 'lost' ? 0.5 : fx === 'won' ? 1.5 : 1)), rents = 0, taxes = 0, paid = 0, due = 0;
     t += estate;
     const slip = new Map();
     for (const c of cit) { // 1. rent, paid from the citizen's own purse
-      const w = wallet(c.id), r = Math.min(RENT, w.coin); w.coin -= r; wdirty.add(c.id); t += r; rents += r;
+      const w = wallet(c.id), r = Math.min(rentOn ? RENT : 0, w.coin); w.coin -= r; wdirty.add(c.id); t += r; rents += r;
       const base = (WAGE[c.m.faction] || WAGE.none) + (c.m.chief ? CHIEF_BONUS : 0), fed = w.fed > now, gross = Math.max(1, Math.round(base * wx)), owed = fed ? gross : Math.ceil(gross / 2);
       slip.set(c.id, { day, due: owed, wage: 0, rent: r, tax: 0, hungry: !fed, short: false });
     }
@@ -165,6 +166,53 @@ function econTick() { // one game day: rent and estate in, wages out, tax in; th
     putDoc('kingdoms/' + seat, Object.assign({}, kd, { treasury: t, day, lastTick: now, report: { day, estate, rents, taxes, paid, due, n: cit.length, dayMs: DAY_MS } }));
   }
   for (const uid of touched) pushWallet(uid);
+}
+
+/* ---------- the Battleground: kings march their armies onto the field; the result changes daily life in their kingdoms ---------- */
+const BG = { x0: -240, x1: -20, z0: -215, z1: -45 };            // must match the field in the game
+const BATTLE_FEE = 15, MUSTER_MS = Math.round(1.3 * DAY_MS), FIGHT_MS = Math.max(4000, Math.round(0.4 * DAY_MS)), WAR_FX_MS = 3 * DAY_MS, BATTLE_GAP = DAY_MS;
+let battle = null;
+const bcast = o => { const s = JSON.stringify({ op: 'net', data: o }); for (const c of wss.clients) if (c.readyState === 1) c.send(s); };
+const wsOf = uid => { for (const c of wss.clients) if (c.uid === uid && c.readyState === 1) return c; return null; };
+const inField = p => !!p && Date.now() - p.t < 8000 && p.x >= BG.x0 && p.x <= BG.x1 && p.z >= BG.z0 && p.z <= BG.z1;
+const kName = s => (docs.get('kingdoms/' + s) || {}).kingName || 'King';
+const battleMsg = () => battle && { t: 'battle', k: battle.state, sides: Object.keys(battle.sides).map(s => ({ s, king: kName(s), n: battle.sides[s].n })), ends: battle.state === 'muster' ? battle.musterEnds : battle.fightEnds, now: Date.now() };
+function battleEnter(uid, seat, kd, create) {
+  const ws = wsOf(uid), p = ws && ws.pos, now = Date.now();
+  if (!inField(p)) bad('Lead your army onto the Battleground first.');
+  if (!(p.a >= 1)) bad('You need an army to fight.');
+  if ((kd.treasury || 0) < BATTLE_FEE) bad('The treasury cannot pay the ' + BATTLE_FEE + ' coin muster fee.');
+  if (now - (kd.lastBattle || 0) < BATTLE_GAP) bad('Your kingdom is still recovering from its last battle.');
+  if (create) { if (battle) bad('A battle is already under way.'); battle = { state: 'muster', sides: {}, musterEnds: now + MUSTER_MS }; }
+  else { if (!battle || battle.state !== 'muster') bad('There is no battle to join.'); if (battle.sides[seat]) bad('You have already joined.'); }
+  treasuryAdd(seat, -BATTLE_FEE); battle.sides[seat] = { uid, n: Math.min(36, p.a) };
+  bcast(battleMsg());
+}
+function battleTick() {
+  if (!battle) return; const now = Date.now();
+  if (battle.state === 'muster' && now >= battle.musterEnds) {
+    for (const s of Object.keys(battle.sides)) { const sd = battle.sides[s], p = (wsOf(sd.uid) || {}).pos; if (!inField(p) || !(p.a >= 1) || kingOf(s) !== sd.uid) delete battle.sides[s]; else sd.n = Math.min(36, p.a); }
+    const seats = Object.keys(battle.sides);
+    if (seats.length < 2) { bcast({ t: 'battle', k: 'cancel', text: 'No rival king answered the call in time. The field falls quiet.' }); battle = null; return; }
+    let best = null, bp = -1;
+    for (const s of seats) { const sd = battle.sides[s]; let levy = 0; for (const [pp, m] of docs) if (pp.startsWith('members/') && m.kingdom === s && m.role !== 'king' && isActive(pp.slice(8), now)) levy++;
+      sd.power = sd.n * (8 + Math.random() * 4) + Math.min(12, levy) * 2; if (sd.power > bp) { bp = sd.power; best = s; } }
+    battle.winner = best; battle.state = 'fight'; battle.fightEnds = now + FIGHT_MS; bcast(battleMsg()); return;
+  }
+  if (battle.state === 'fight' && now >= battle.fightEnds) resolveBattle();
+}
+function resolveBattle() { // the winner takes spoils from the losers' treasuries and purses; both realms live with the result for 3 game days
+  const now = Date.now(), b = battle; battle = null; const win = b.winner, seats = Object.keys(b.sides), cas = {}; let spoils = 0;
+  for (const s of seats) {
+    const kd = docs.get('kingdoms/' + s); cas[s] = s === win ? 0.25 : 0.7; if (!kd || s === win) continue;
+    const take = Math.min(250, Math.floor((kd.treasury || 0) * 0.3)); spoils += take;
+    for (const [pp, m] of docs) if (pp.startsWith('members/') && m.kingdom === s && m.role !== 'king' && isActive(pp.slice(8), now)) { // looters take a little from every citizen and the larder runs low
+      const id = pp.slice(8), w = wallet(id), x = Math.min(6, w.coin); w.coin -= x; spoils += x; w.fed = Math.max(now, w.fed - Math.round(DAY_MS / 2)); wdirty.add(id); pushWallet(id); }
+    putDoc('kingdoms/' + s, Object.assign({}, docs.get('kingdoms/' + s), { treasury: Math.max(0, (kd.treasury || 0) - take), lastBattle: now, warFx: { kind: 'lost', until: now + WAR_FX_MS } }));
+  }
+  const wk = docs.get('kingdoms/' + win);
+  if (wk) putDoc('kingdoms/' + win, Object.assign({}, wk, { treasury: (wk.treasury || 0) + spoils, lastBattle: now, warFx: { kind: 'won', until: now + WAR_FX_MS } }));
+  bcast({ t: 'battle', k: 'end', winner: win, sides: seats.map(s => ({ s, king: kName(s), n: b.sides[s].n, cas: cas[s] })), spoils });
 }
 
 function ecoOp(uid, m) {
@@ -196,6 +244,7 @@ function ecoOp(uid, m) {
   if (act === 'donate') { if (!int(amt, 1, 1000) || !debit(uid, amt)) bad('Not enough coin.'); treasuryAdd(seat, amt); return {}; }
   const kd = docs.get('kingdoms/' + seat);
   if (!king || !kd) bad('Only the king may do that.');
+  if (act === 'battle_call' || act === 'battle_join') { battleEnter(uid, seat, kd, act === 'battle_call'); return {}; }
   if (act === 'policy') {
     const p = {}; if (m.tax !== undefined) { if (!int(m.tax, 0, 2)) bad(); p.taxLevel = m.tax; } if (m.wage !== undefined) { if (!int(m.wage, 0, 2)) bad(); p.wageLevel = m.wage; }
     if (!Object.keys(p).length) bad(); putDoc('kingdoms/' + seat, Object.assign({}, kd, p)); return {};
@@ -403,10 +452,10 @@ wss.on('connection', ws => {
     const reply = o => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
     seen.set(ws.uid, Date.now());
     if (m.op === 'eco') { try { reply(Object.assign({ op: 'res', rid: m.rid, ok: true }, ecoOp(ws.uid, m))); } catch (e) { reply({ op: 'res', rid: m.rid, ok: false, err: e.message }); } pushWallet(ws.uid); return; }
-    if (m.op === 'hello') { ws.nid = 'u' + ws.uid; pushWallet(ws.uid); return; } // identity comes from the login token, never from the client
+    if (m.op === 'hello') { ws.nid = 'u' + ws.uid; pushWallet(ws.uid); if (battle) reply({ op: 'net', data: battleMsg() }); return; } // identity comes from the login token, never from the client
     if (m.op === 'sub') { if (COLLS.has(m.coll)) { ws.subs.add(m.coll); reply(JSON.parse(snap(m.coll))); } return; }
     if (m.op === 'net') {
-      const d = m.data; if (!d || typeof d !== 'object' || typeof d.t !== 'string' || ++netCount > 40) return; if (JSON.stringify(d).length > 2000) return; d.id = 'u' + ws.uid;
+      const d = m.data; if (!d || typeof d !== 'object' || typeof d.t !== 'string' || ++netCount > 40) return; if (JSON.stringify(d).length > 2000) return; d.id = 'u' + ws.uid; if (d.t === 'pos' && Number.isFinite(+d.x) && Number.isFinite(+d.z)) ws.pos = { x: +d.x, z: +d.z, a: Math.max(0, Math.min(36, d.a | 0)), t: Date.now() };
       const out = JSON.stringify({ op: 'net', data: d }); for (const o of wss.clients) if (o !== ws && o.readyState === 1) o.send(out); return;
     }
     if (['get', 'set', 'upd', 'del', 'acq'].includes(m.op)) {
@@ -423,7 +472,7 @@ setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminat
 openStore().then(s => {
   store = s;
   resolveDue(); setInterval(resolveDue, 1000).unref();
-  setInterval(econTick, DAY_MS).unref(); setInterval(flushWallets, 3000).unref(); // payday for every kingdom; wallets are written through in batches // the server, not a client, closes votes and hands over the crown
+  setInterval(econTick, DAY_MS).unref(); setInterval(battleTick, 1000).unref(); setInterval(flushWallets, 3000).unref(); // payday for every kingdom; wallets are written through in batches // the server, not a client, closes votes and hands over the crown
   server.listen(PORT, () => console.log('Crown & Ash listening on port ' + PORT));
   const bye = () => { flushWallets(); Promise.resolve(store.flush()).finally(() => process.exit(0)); };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
