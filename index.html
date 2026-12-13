@@ -430,6 +430,7 @@ for(const s of SEATS){
    {const cv=document.createElement('canvas');cv.width=256;cv.height=64;const g=cv.getContext('2d');g.fillStyle='#2a2522';g.fillRect(0,0,256,64);g.strokeStyle='#8a8f99';g.lineWidth=4;g.strokeRect(3,3,250,58);g.fillStyle='#d9d2c3';g.font='bold 34px Georgia';g.textAlign='center';g.fillText('PRISON',128,44);
     const sg=new THREE.Mesh(new THREE.PlaneGeometry(4,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));sg.rotation.y=-Math.PI/2;sg.position.set(FX-.3,4.1,PZ);scene.add(sg);}
    // pillory and chained block out front
+   s.gaol={fx:FX,pz:PZ}; // the castle's own gaol: the king can walk up to it and use it
    box(.3,2.2,.3,OAK,PX-10,0,PZ-3.1);box(.3,2.2,.3,OAK,PX-10,0,PZ-.9);box(.3,.35,2.4,OAK,PX-10,1.5,PZ-2);box(.3,.35,2.4,OAK,PX-10,1.0,PZ-2);
    box(1.2,.8,1.2,0x8d8782,PX-9,0,PZ+3.4);box(.3,.3,.3,DK,PX-9,.8,PZ+3.4);
   }
@@ -1437,7 +1438,9 @@ function econ(dt){
 function warTarget(){if(!isKing())return null;let b=null,bd=75;for(const s of SEATS){if(s===home||s.captured||s.war||heldBy(s)||!live(s.foes).length)continue;const d=Math.hypot(hero.position.x-s.gx,hero.position.z-s.gz);if(d<bd){bd=d;b=s;}}return b;}
 function declareWar(s){news('war',s.id);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
 const FOE_NEAR=11;
-const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=decor.find(d=>d.type==='prison');return pr&&Math.hypot(pr.x-hero.position.x,pr.z+3-hero.position.z)<13?pr:null;};
+function prisonPos(){const d=decor.find(e=>e.type==='prison');if(d)return d;const g=home&&home.gaol;return g?{x:g.fx-3,z:g.pz,gaol:true}:null;} // the Shop prison if built, else the castle's own gaol
+function pSpot(pr,k){return pr.gaol?[pr.x-Math.floor(k/3)*2.2,pr.z+(k%3-1)*2.2]:[pr.x+(k%3-1)*2.2,pr.z+6.4+Math.floor(k/3)*2.2];}
+const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=prisonPos();return pr&&Math.hypot(pr.x-hero.position.x,(pr.gaol?pr.z:pr.z+3)-hero.position.z)<(pr.gaol?9:13)?pr:null;};
 const foeNear=()=>active.some(u=>Math.hypot(u.g.position.x-hero.position.x,u.g.position.z-hero.position.z)<FOE_NEAR);
 function actState(){
   if(inside&&room===WARD&&!nearExit()&&wardBed())return['Rest in a sick bed',false];
@@ -2223,26 +2226,26 @@ document.getElementById('dipbtn').addEventListener('click',()=>{
 // ---- Justice: soldiers who fall low yield to your prison; criminal players are wanted and can be arrested by any ruler ----
 const plWanted={};let crimeAt=0,jailT=0,plSeen=0,plPris=[];
 function plArrest(){if(inside||!home||jailT)return null;const now=Date.now();for(const id in peers){const p=peers[id];if(plWanted[p.n]&&now-plWanted[p.n]<300000&&p.u.g.visible&&Math.hypot(p.u.g.position.x-hero.position.x,p.u.g.position.z-hero.position.z)<4.5)return p;}return null;}
-function plDoArrest(p){const pr=decor.find(d=>d.type==='prison');news('arr',p.n+'|'+(pr?Math.round(pr.x):0)+'|'+(pr?Math.round(pr.z+9):0));delete plWanted[p.n];earn(30,'bounty');logLine('Realm','You arrested '+p.n+' (+30 coin bounty).');save();}
+function plDoArrest(p){const pr=prisonPos();news('arr',p.n+'|'+(pr?Math.round(pSpot(pr,1)[0]):0)+'|'+(pr?Math.round(pSpot(pr,1)[1]):0));delete plWanted[p.n];earn(30,'bounty');logLine('Realm','You arrested '+p.n+' (+30 coin bounty).');save();}
 Net.on('news',m=>{
   if(m.k==='raid'||(m.k==='dp'&&String(m.s).startsWith('brk|'))){if(m.n){plWanted[m.n]=Date.now();logLine('Realm',m.n+' is wanted for '+(m.k==='raid'?'plundering the caravan':'breaking a sacred pact')+'! Any ruler who reaches them can arrest them.');}}
   else if(m.k==='arr'){const [to,x,z]=String(m.s).split('|');logLine('Realm',(m.n||'A ruler')+' arrested '+to+'!');delete plWanted[to];
     if(to===dpMe()){jailT=40;crimeAt=0;plSeen=0;spend(30,'fine');eco.loyalty=Math.max(0,eco.loyalty-5);if(+x&&!inside)hero.position.set(+x,0,+z);logLine('Realm','You are arrested: fined 30 coin and held in the stocks for 40 seconds.');}}
 });
 function plTick(dt){
-  if(!home)return;const pr=decor.find(d=>d.type==='prison');
+  if(!home)return;const pr=prisonPos();
   if(crimeAt&&crimeAt!==plSeen){plSeen=crimeAt;logLine('Realm','You are wanted! Any ruler who reaches you in the next 5 minutes can arrest you.');}
   if(jailT>0){jailT-=dt;capMsg='In the stocks for your crimes: '+Math.ceil(jailT)+'s';capT=1;if(jailT<=0){jailT=0;logLine('Realm','You are released. Walk the straight road now.');}}
   if(!pr&&plPris.length){for(const p of plPris)scene.remove(p.u.g);plPris=[];logLine('Realm','With no prison, your prisoners escape.');}
   for(const s of SEATS){if(s===home||!s.active)continue;
     for(let i=s.foes.length-1;i>=0;i--){const u=s.foes[i];if(u.dead||u.hp<=0||u.hp>=12)continue;s.foes.splice(i,1);
-      if(pr&&plPris.length<6){const k=plPris.length;u.g.position.set(pr.x+(k%3-1)*2.2,0,pr.z+6.4+Math.floor(k/3)*2.2);u.g.rotation.y=Math.PI;u.lL.rotation.x=u.lR.rotation.x=0;u.aR.rotation.x=0;u.hp=30;plPris.push({u,from:s.name});logLine('Realm','A soldier of '+s.name+' yields and is taken to your prison.');}
+      if(pr&&plPris.length<6){const k=plPris.length;{const q=pSpot(pr,k);u.g.position.set(q[0],0,q[1]);}u.g.rotation.y=Math.PI;u.lL.rotation.x=u.lR.rotation.x=0;u.aR.rotation.x=0;u.hp=30;plPris.push({u,from:s.name});logLine('Realm','A soldier of '+s.name+' yields and is taken to your prison.');}
       else{scene.remove(u.g);logLine('Realm','A soldier of '+s.name+' yields and is sent home'+(pr?' (prison full).':'. Build a prison to hold them.'));}}}
 }
 {const mn=document.getElementById('menu'),pb=document.getElementById('prisonbtn'),hb=document.getElementById('home');if(mn&&pb&&hb)mn.insertBefore(pb,hb);}
 document.getElementById('prisonbtn').addEventListener('click',()=>{
   const n=plPris.length,drop=u=>scene.remove(u.g);
-  showCard('win','Prison',n?n+' prisoner'+(n>1?'s':'')+' held ('+plPris.map(p=>p.from.split(' ')[0]).join(', ')+'). Choose their fate.':'No prisoners. Build a Prison from the Shop; enemy soldiers who fall low in battle may yield to it. Wanted criminals can be arrested by tapping Arrest beside them.',
+  showCard('win','Prison',n?n+' prisoner'+(n>1?'s':'')+' held ('+plPris.map(p=>p.from.split(' ')[0]).join(', ')+'). Choose their fate.':'No prisoners. Your castle gaol holds captives (a bigger Prison can be built from the Shop); enemy soldiers who fall low in battle may yield to it. Wanted criminals can be arrested by tapping Arrest beside them.',
     n?[['Ransom all (+25 each)',()=>{earn(25*plPris.length,'ransom');plPris.forEach(p=>drop(p.u));logLine('Realm','You ransomed '+plPris.length+' prisoners.');plPris=[];save();}],
       ['Release one (+4 loyalty, +2 renown)',()=>{const p=plPris.pop();drop(p.u);eco.loyalty=Math.min(100,eco.loyalty+4);rxScore+=2;logLine('Realm','You showed mercy to a soldier of '+p.from+'.');}],
       ['Recruit one (60% accept)',()=>{const p=plPris[plPris.length-1];if(Math.random()<.6){plPris.pop();drop(p.u);army.push(makeUnit(UNI,home.sx,home.sz));logLine('Realm','A soldier of '+p.from+' swears to your banner.');}else logLine('Realm','The prisoner spits and refuses.');}],
@@ -2259,8 +2262,8 @@ function ntTick(dt){
   if(ntLeft<=0){scene.remove(u.g);ntThief=null;spend(25,'loss');logLine('Realm','The thief escaped with 25 coin.');}
 }
 const ntNear=()=>!!ntThief&&!inside&&Math.hypot(ntThief.g.position.x-hero.position.x,ntThief.g.position.z-hero.position.z)<3.4;
-function ntCatch(){const u=ntThief,pr=decor.find(d=>d.type==='prison');ntThief=null;earn(20,'bounty');
-  if(pr&&plPris.length<6){const k=plPris.length;u.g.position.set(pr.x+(k%3-1)*2.2,0,pr.z+6.4+Math.floor(k/3)*2.2);u.g.rotation.y=Math.PI;u.lL.rotation.x=u.lR.rotation.x=0;plPris.push({u,from:'Thief'});logLine('Realm','You caught the thief: +20 coin. He is locked in your prison.');}
+function ntCatch(){const u=ntThief,pr=prisonPos();ntThief=null;earn(20,'bounty');
+  if(pr&&plPris.length<6){const k=plPris.length;{const q=pSpot(pr,k);u.g.position.set(q[0],0,q[1]);}u.g.rotation.y=Math.PI;u.lL.rotation.x=u.lR.rotation.x=0;plPris.push({u,from:'Thief'});logLine('Realm','You caught the thief: +20 coin. He is locked in your prison.');}
   else{scene.remove(u.g);logLine('Realm','You caught the thief: +20 coin. Build a prison to hold criminals.');}save();}
 // ---- Trials: any ruler may accuse another; every other online ruler sits as jury and votes for 40 seconds ----
 const trials={},trMe=()=>player.name||'Wanderer';let trLast=0;
