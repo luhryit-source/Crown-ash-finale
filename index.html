@@ -1437,7 +1437,7 @@ function econ(dt){
 function warTarget(){if(!isKing())return null;let b=null,bd=75;for(const s of SEATS){if(s===home||s.captured||s.war||heldBy(s)||!live(s.foes).length)continue;const d=Math.hypot(hero.position.x-s.gx,hero.position.z-s.gz);if(d<bd){bd=d;b=s;}}return b;}
 function declareWar(s){news('war',s.id);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
 const FOE_NEAR=11;
-const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=decor.find(d=>d.type==='prison');return pr&&Math.hypot(pr.x-hero.position.x,pr.z+7-hero.position.z)<7?pr:null;};
+const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=decor.find(d=>d.type==='prison');return pr&&Math.hypot(pr.x-hero.position.x,pr.z+3-hero.position.z)<13?pr:null;};
 const foeNear=()=>active.some(u=>Math.hypot(u.g.position.x-hero.position.x,u.g.position.z-hero.position.z)<FOE_NEAR);
 function actState(){
   if(inside&&room===WARD&&!nearExit()&&wardBed())return['Rest in a sick bed',false];
@@ -2239,6 +2239,7 @@ function plTick(dt){
       if(pr&&plPris.length<6){const k=plPris.length;u.g.position.set(pr.x+(k%3-1)*2.2,0,pr.z+6.4+Math.floor(k/3)*2.2);u.g.rotation.y=Math.PI;u.lL.rotation.x=u.lR.rotation.x=0;u.aR.rotation.x=0;u.hp=30;plPris.push({u,from:s.name});logLine('Realm','A soldier of '+s.name+' yields and is taken to your prison.');}
       else{scene.remove(u.g);logLine('Realm','A soldier of '+s.name+' yields and is sent home'+(pr?' (prison full).':'. Build a prison to hold them.'));}}}
 }
+{const mn=document.getElementById('menu'),pb=document.getElementById('prisonbtn'),hb=document.getElementById('home');if(mn&&pb&&hb)mn.insertBefore(pb,hb);}
 document.getElementById('prisonbtn').addEventListener('click',()=>{
   const n=plPris.length,drop=u=>scene.remove(u.g);
   showCard('win','Prison',n?n+' prisoner'+(n>1?'s':'')+' held ('+plPris.map(p=>p.from.split(' ')[0]).join(', ')+'). Choose their fate.':'No prisoners. Build a Prison from the Shop; enemy soldiers who fall low in battle may yield to it. Wanted criminals can be arrested by tapping Arrest beside them.',
