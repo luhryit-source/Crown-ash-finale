@@ -3366,36 +3366,34 @@ try{const NN=[[rxEl,'Relic'],[jbEl,'Errand'],[cvEl,'Caravan'],[wrEl,'Wraiths'],[
       navTo(q);capMsg=inside?'Arrow set for '+q.name+'. Leave the castle and follow it.':'Arrow set for '+q.name+'. Follow it.';capT=4;});}
 }catch(e){}
 
-// ---- Realistic hero: Ara 3D Gen Maasai warrior (embedded, ~1 MB, 12.7k tris) replaces the blocky hero body; falls back to blocky if it cannot load ----
-let araMix=null,araAct={},araCur=null,araPrev=null,araSlash=0,araLast=null;
-function araGo(n,ts){const a=araAct[n];if(!a)return;a.timeScale=ts||1;if(araCur===a)return;a.reset().fadeIn(.18).play();if(araCur)araCur.fadeOut(.18);araCur=a;}
-function araTick(dt){if(!araMix)return;
-  const p=hero.position,v=araLast?Math.hypot(p.x-araLast.x,p.z-araLast.z)/Math.max(dt,.001):0;araLast=araLast||new THREE.Vector3();araLast.copy(p);
-  if(araSlash>0){araSlash-=dt;}
-  else if(typeof swing!=='undefined'&&swing>0){araSlash=.9;araGo('Sword slash',1.1);}
-  else if(mounted&&!inside)araGo('Ride horse (trot)',v>.6?Math.min(2,v/6+.4):.001);
-  else if(v>5)araGo('Run',Math.max(.7,Math.min(2.2,v/8)));
-  else if(v>.6)araGo('Walk',Math.max(.7,Math.min(1.6,v/2.6)));
-  else araGo(player&&player.role==='knight'?'Sword idle (guard)':'Idle',1);
-  araMix.update(dt);}
+// ---- Realistic warriors: Ara 3D Gen Maasai model (embedded, ~1 MB, 12.7k tris) replaces the blocky swordsmen nearest the hero; everyone else (and the king) stays blocky ----
+const ARA_MAX=5,ARA_NEAR=30;let araTpl=null,araAll=[],araOn=[],araT=0;
+{const _mk=makeUnit;makeUnit=function(c,x,z){const u=_mk(c,x,z);if(u&&u.kind==='sword')araAll.push(u);return u;};}
+function araGo(r,n,ts){const a=r.acts[n];if(!a)return;a.timeScale=ts||1;if(r.cur===a)return;a.reset().fadeIn(.18).play();if(r.cur)r.cur.fadeOut(.18);r.cur=a;}
+function araIn(u){const m=THREE.SkeletonUtils.clone(araTpl.scene);m.scale.setScalar(1.75);const mix=new THREE.AnimationMixer(m),acts={};
+  for(const c of araTpl.anims){const a=mix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}acts[c.name]=a;}
+  const hid=u.g.children.slice();hid.forEach(o=>o.visible=false);u.g.add(m);u.ara={m,mix,acts,cur:null,hid,last:new THREE.Vector3().copy(u.g.position),sw:0};araGo(u.ara,'Sword idle (guard)',1);araOn.push(u);}
+function araOut(u){const r=u.ara;if(!r)return;u.g.remove(r.m);r.mix.stopAllAction();r.hid.forEach(o=>o.visible=true);u.ara=null;}
+function araTick(dt){if(!araTpl)return;
+  araT-=dt;if(araT<=0){araT=.3;araAll=araAll.filter(u=>u.g.parent&&!u.dead);
+    const hp=hero.position,c=araAll.map(u=>[Math.hypot(u.g.position.x-hp.x,u.g.position.z-hp.z),u]).filter(a=>a[0]<ARA_NEAR).sort((a,b)=>a[0]-b[0]).slice(0,ARA_MAX).map(a=>a[1]);
+    araOn=araOn.filter(u=>{if(c.includes(u)&&u.g.parent&&!u.dead)return true;araOut(u);return false;});
+    for(const u of c)if(!u.ara)araIn(u);}
+  for(const u of araOn){const r=u.ara,p=u.g.position,v=Math.hypot(p.x-r.last.x,p.z-r.last.z)/Math.max(dt,.001);r.last.copy(p);
+    if(r.sw>0)r.sw-=dt;else if(u.sw>0){r.sw=.9;const a=r.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(r.cur&&r.cur!==a)r.cur.fadeOut(.1);r.cur=a;}}
+    if(r.sw<=0){if(v>5)araGo(r,'Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)araGo(r,'Walk',Math.max(.7,Math.min(1.6,v/2.6)));else araGo(r,'Sword idle (guard)',1);}
+    r.mix.update(dt);}}
 (function(){try{
   const el=document.getElementById('ara-glb');if(!el)return;
-  const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js';
-  sc.onerror=()=>dbg('Ara hero: loader unavailable, keeping blocky hero');
-  sc.onload=()=>{try{
-    const bin=atob(el.textContent.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
-    new THREE.GLTFLoader().parse(u.buffer,'',gltf=>{
-      const m=gltf.scene;m.scale.setScalar(1.9);
-      m.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;});
-      const araKeep=new Set(crownParts);
-      rider.traverse(o=>{if(o.isMesh&&!araKeep.has(o)&&!(cape.children.includes(o)))o.visible=false;});
-      rider.add(m);araMix=new THREE.AnimationMixer(m);
-      for(const c of gltf.animations){const a=araMix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}araAct[c.name]=a;}
-      araGo('Idle',1);
-    },e=>dbg('Ara hero parse error: '+(e&&e.message||e)));
-  }catch(e){dbg('Ara hero error: '+e.message);}};
-  document.head.appendChild(sc);
-}catch(e){dbg('Ara hero setup: '+e.message);}})();
+  const ld=(src,ok)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>dbg('Ara warriors: '+src+' unavailable, keeping blocky warriors');document.head.appendChild(sc);};
+  ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',()=>ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js',()=>{try{
+    const bin=atob(el.textContent.trim()),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    new THREE.GLTFLoader().parse(u8.buffer,'',gltf=>{
+      gltf.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;});
+      araTpl={scene:gltf.scene,anims:gltf.animations};
+    },e=>dbg('Ara parse error: '+(e&&e.message||e)));
+  }catch(e){dbg('Ara error: '+e.message);}}));
+}catch(e){dbg('Ara setup: '+e.message);}})();
 window.claude?initRegistry():offlineBoot();
 requestAnimationFrame(tick);
 })();
