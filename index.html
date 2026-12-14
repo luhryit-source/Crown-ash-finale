@@ -3802,13 +3802,18 @@ let HERD=null,herdT=0;const NK={y:1.35,z:.5},GRAZE=1.72,STRETCH=.5,COATS=[0x4a24
 function herdInit(){HERD=[];const s=SEATS.find(q=>q.id==='ashford');if(!s)return;
   const swells=scene.children.filter(m=>m.userData.swell),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
   const free=(x,z)=>kpAt(x,z)===s&&!nearRoad(x,z,8)&&!colliders.some(c=>Math.abs(x-c.x)<c.hw+3&&Math.abs(z-c.z)<c.hd+3)&&!OYO_TREES.some(t=>Math.hypot(x-t[0],z-t[1])<5);
-  for(let i=0;i<300&&HERD.length<8;i++){const x=s.cx-205+(Math.random()-.5)*44,z=s.cz-55+(Math.random()-.5)*36;
-    if(!free(x,z)||HERD.some(h=>Math.hypot(x-h.g.position.x,z-h.g.position.z)<6))continue;
-    const g=new THREE.Group(),m=THREE.SkeletonUtils.clone(horseTpl.scene),head=m.getObjectByName('Head'),tail=m.getObjectByName('Tail'),body=m.getObjectByName('Horse');
+  const spots=[],centres=[[s.cx-205,s.cz-55]]; // the first herd, then one in every 130 m square of Oyo
+  for(let x=300;x<WORLD.x1-20;x+=130)for(let z=WORLD.z0+20;z<WORLD.z1-20;z+=130){const cx=x+30+Math.random()*60,cz=z+30+Math.random()*60;
+    if(kpAt(cx,cz)===s&&Math.hypot(cx-s.cx,cz-s.cz)>130&&Math.hypot(cx-centres[0][0],cz-centres[0][1])>70)centres.push([cx,cz]);}
+  centres.forEach(([cx,cz],j)=>{for(let i=0,n=0;i<60&&n<(j?4:6);i++){const x=cx+(Math.random()-.5)*36,z=cz+(Math.random()-.5)*36;
+    if(x<300||x>WORLD.x1-12||z<WORLD.z0+12||!free(x,z)||spots.some(q=>Math.hypot(x-q[0],z-q[1])<6))continue;spots.push([x,z]);n++;}});
+  for(const [x,z] of spots){
+    const g=new THREE.Group(),m=THREE.SkeletonUtils.clone(horseTpl.scene),head=m.getObjectByName('Head'),tail=m.getObjectByName('Tail'),body=head.parent; // the head hangs directly off the body
     m.scale.setScalar(HORSE_S*(.85+Math.random()*.2));
-    const meshes=[];(body||m).traverse(o=>{if(o.isMesh&&o!==head&&(o===body||o.parent===body&&!/Head|Tail|Leg/.test(o.name)))meshes.push(o);});
-    const necks=meshes.map(o=>{o.geometry=o.geometry.clone();const a=o.geometry.attributes.position,base=[],w=[];
-      for(let k=0;k<a.count;k++){const y=a.getY(k),zz=a.getZ(k);base.push([a.getX(k),y,zz]);const t=((y-NK.y)*.78+(zz-NK.z)*.62)/.68;w.push(zz>.4&&y>1.25?Math.max(0,Math.min(1,t*1.5)):0);}
+    const meshes=body.isMesh?[body]:body.children.filter(o=>o.isMesh&&!/^(Head|Tail|Leg|Shin)/.test(o.name));
+    const necks=meshes.map(o=>{o.geometry=o.geometry.clone();const src=o.geometry.attributes.position,a=new THREE.BufferAttribute(new Float32Array(src.count*3),3),base=[],w=[];
+      for(let k=0;k<src.count;k++){const y=src.getY(k),zz=src.getZ(k);base.push([src.getX(k),y,zz]);a.setXYZ(k,src.getX(k),y,zz);const t=((y-NK.y)*.78+(zz-NK.z)*.62)/.68;w.push(zz>.4&&y>1.25?Math.max(0,Math.min(1,t*1.5)):0);}
+      o.geometry.setAttribute('position',a);o.geometry.computeBoundingSphere();o.geometry.boundingSphere.radius+=1;o.frustumCulled=true;
       return{a,base,w};});
     ray.set(new THREE.Vector3(x,30,z),down);const hit=ray.intersectObjects(swells)[0];
     g.position.set(x,hit?Math.max(0,hit.point.y):0,z);g.rotation.y=Math.random()*6.28;g.add(m);scene.add(g);
@@ -3818,7 +3823,7 @@ function herdPose(h,k){if(Math.abs(k-h.k)<.01)return;h.k=k;const an=GRAZE*k,c=Ma
   for(const n of h.necks){n.base.forEach(([x,y,z],i)=>{const b=an*n.w[i],e=Math.max(0,(y-NK.y)*.78+(z-NK.z)*.62)*STRETCH*n.w[i]*k,dy=y-NK.y+e*.78,dz=z-NK.z+e*.62;n.a.setXYZ(i,x,NK.y+dy*Math.cos(b)-dz*Math.sin(b),NK.z+dy*Math.sin(b)+dz*Math.cos(b));});n.a.needsUpdate=true;}
   const q=1+STRETCH*k,dy=(h.hp.y-NK.y)*q,dz=(h.hp.z-NK.z)*q;h.head.position.set(h.hp.x,NK.y+dy*c-dz*sn,NK.z+dy*sn+dz*c);}
 function herdTick(dt){if(!HERD){if(horseTpl&&typeof OYO_TREES!=='undefined')herdInit();return;}herdT+=dt;const p=hero.position;
-  for(const h of HERD){const q=h.g.position,on=!inside&&Math.hypot(q.x-p.x,q.z-p.z)<230;h.g.visible=on;if(!on)continue;
+  for(const h of HERD){const q=h.g.position,on=!inside&&Math.hypot(q.x-p.x,q.z-p.z)<180;h.g.visible=on;if(!on)continue;
     const t=herdT+h.ph,up=(t%17)>13.5,want=up?0:1; // mostly grazing, now and then a look around
     const k=h.k<0?want:h.k+(want-h.k)*Math.min(1,dt*2.5);herdPose(h,k);
     h.head.rotation.x=h.hr+k*(.85+Math.sin(t*5)*.07);if(h.tail)h.tail.rotation.z=Math.sin(t*2.2)*.25;}}
