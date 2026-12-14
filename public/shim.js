@@ -45,7 +45,9 @@
 
   /* ---- server-side saves: the game keeps using localStorage, we mirror it to the account ---- */
   var tmr = null, pending = null;
-  function flush(keep) { if (pending == null) return; var d = pending; pending = null; api('PUT', '/api/save', { data: d }, keep); }
+  function flush(keep) { if (pending == null) return; var d = pending; pending = null;
+    api('PUT', '/api/save', { data: d }, keep).catch(function () { // connection dropped: keep the save and try again shortly
+      if (pending == null) pending = d; clearTimeout(tmr); tmr = setTimeout(function () { flush(false); }, 8000); }); }
   function hookSaves() {
     Storage.prototype.setItem = function (k, v) { _set.call(this, k, v); if (this === localStorage && k === SAVEKEY) { pending = v; clearTimeout(tmr); tmr = setTimeout(function () { flush(false); }, 3000); } };
     Storage.prototype.removeItem = function (k) { _rm.call(this, k); if (this === localStorage && k === SAVEKEY) { pending = null; clearTimeout(tmr); api('DELETE', '/api/save', null, true); } };
