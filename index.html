@@ -479,7 +479,7 @@ for(const s of SEATS){const P=KPof(s);if(!P)continue;
    m.receiveShadow=true;m.frustumCulled=false;scene.add(m);}
   for(let i=0,n=0;i<200&&n<26;i++){const x=X+(R()-.5)*420,z=Z+(R()-.5)*420;if(!inCell(x,z,40,110))continue;n++; // low grassy swells
    const w=40+R()*60,g=new THREE.Mesh(new THREE.SphereGeometry(1,18,8),new THREE.MeshLambertMaterial({color:new THREE.Color(B.grass).lerp(new THREE.Color(B.alt),R()*.6)}));
-   g.scale.set(w,.5+R()*.9,w*(.6+R()*.5));g.rotation.y=R()*3;g.position.set(x,0,z);g.receiveShadow=true;scene.add(g);}
+   g.scale.set(w,.5+R()*.9,w*(.6+R()*.5));g.rotation.y=R()*3;g.position.set(x,0,z);g.receiveShadow=true;g.userData.swell=1;scene.add(g);}
   {const m=new THREE.InstancedMesh(new THREE.ConeGeometry(.28,1.6,4).translate(0,.8,0),new THREE.MeshLambertMaterial({color:B.tuft}),1500);let n=0; // tall dry grass
    for(let i=0;i<4000&&n<1500;i++){const x=X+(R()-.5)*440,z=Z+(R()-.5)*440;if(!inCell(x,z,8,98))continue;const k=.7+R()*1.1;
      o.position.set(x,0,z);o.rotation.set((R()-.5)*.3,R()*6.3,(R()-.5)*.3);o.scale.set(k,k*(.8+R()*.8),k);o.updateMatrix();m.setMatrixAt(n++,o.matrix);}
@@ -3349,7 +3349,7 @@ function tick(now){
   requestAnimationFrame(tick);
   if(PHONE&&now-last<(joy.x||joy.y||carOn||now-touchedAt<4000?31:48))return; // phones: 30 frames a second in use, 20 when idle
   const dt=Math.min((now-last)/1000,0.05);last=now;
-  if(typeof araTick==='function')araTick(dt);if(typeof kingTick==='function')kingTick(dt);if(typeof deerTick==='function')deerTick(dt);horseTick(dt);
+  if(typeof araTick==='function')araTick(dt);if(typeof kingTick==='function')kingTick(dt);if(typeof deerTick==='function')deerTick(dt);herdTick(dt);horseTick(dt);
   if(home&&!cardOpen){
     let ix=joy.x+((keys.d||keys.arrowright)?1:0)-((keys.a||keys.arrowleft)?1:0);
     let iy=joy.y+((keys.s||keys.arrowdown)?1:0)-((keys.w||keys.arrowup)?1:0);
@@ -3784,6 +3784,31 @@ let horseTpl=null;
 // the king's royal horse (bare-back, no saddle)
 function horseMake(g){const h=THREE.SkeletonUtils.clone(horseTpl.scene);h.scale.setScalar(HORSE_S);
   const mix=new THREE.AnimationMixer(h),acts={};for(const c of horseTpl.anims)acts[c.name]=mix.clipAction(c);if(acts.Idle)acts.Idle.play();g.add(h);return{mix,acts};}
+
+// ---- Oyo pasture: horses grazing far out west of the castle (the model has no eating clip, so the neck is bent here) ----
+let HERD=null,herdT=0;const NK={y:1.35,z:.5},GRAZE=2.3;
+function herdInit(){HERD=[];const s=SEATS.find(q=>q.id==='ashford');if(!s)return;
+  const swells=scene.children.filter(m=>m.userData.swell),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+  const free=(x,z)=>kpAt(x,z)===s&&!nearRoad(x,z,8)&&!colliders.some(c=>Math.abs(x-c.x)<c.hw+3&&Math.abs(z-c.z)<c.hd+3)&&!OYO_TREES.some(t=>Math.hypot(x-t[0],z-t[1])<5);
+  for(let i=0;i<300&&HERD.length<8;i++){const x=s.cx-205+(Math.random()-.5)*44,z=s.cz-55+(Math.random()-.5)*36;
+    if(!free(x,z)||HERD.some(h=>Math.hypot(x-h.g.position.x,z-h.g.position.z)<6))continue;
+    const g=new THREE.Group(),m=THREE.SkeletonUtils.clone(horseTpl.scene),head=m.getObjectByName('Head'),tail=m.getObjectByName('Tail'),body=m.getObjectByName('Horse');
+    m.scale.setScalar(HORSE_S*(.85+Math.random()*.2));
+    const meshes=[];(body||m).traverse(o=>{if(o.isMesh&&o!==head&&(o===body||o.parent===body&&!/Head|Tail|Leg/.test(o.name)))meshes.push(o);});
+    const necks=meshes.map(o=>{o.geometry=o.geometry.clone();const a=o.geometry.attributes.position,base=[],w=[];
+      for(let k=0;k<a.count;k++){const y=a.getY(k),zz=a.getZ(k);base.push([a.getX(k),y,zz]);const t=((y-NK.y)*.78+(zz-NK.z)*.62)/.68;w.push(zz>.4&&y>1.25?Math.max(0,Math.min(1,t*1.5)):0);}
+      return{a,base,w};});
+    ray.set(new THREE.Vector3(x,30,z),down);const hit=ray.intersectObjects(swells)[0];
+    g.position.set(x,hit?Math.max(0,hit.point.y):0,z);g.rotation.y=Math.random()*6.28;g.add(m);scene.add(g);
+    HERD.push({g,head,tail,necks,hp:head.position.clone(),hr:head.rotation.x,k:-1,ph:Math.random()*30});}}
+function herdPose(h,k){if(Math.abs(k-h.k)<.01)return;h.k=k;const an=GRAZE*k,c=Math.cos(an),sn=Math.sin(an);
+  for(const n of h.necks){n.base.forEach(([x,y,z],i)=>{const b=an*n.w[i],dy=y-NK.y,dz=z-NK.z;n.a.setXYZ(i,x,NK.y+dy*Math.cos(b)-dz*Math.sin(b),NK.z+dy*Math.sin(b)+dz*Math.cos(b));});n.a.needsUpdate=true;}
+  const dy=h.hp.y-NK.y,dz=h.hp.z-NK.z;h.head.position.set(h.hp.x,NK.y+dy*c-dz*sn,NK.z+dy*sn+dz*c);}
+function herdTick(dt){if(!HERD){if(horseTpl&&typeof OYO_TREES!=='undefined')herdInit();return;}herdT+=dt;const p=hero.position;
+  for(const h of HERD){const q=h.g.position,on=!inside&&Math.hypot(q.x-p.x,q.z-p.z)<230;h.g.visible=on;if(!on)continue;
+    const t=herdT+h.ph,up=(t%17)>13.5,want=up?0:1; // mostly grazing, now and then a look around
+    const k=h.k<0?want:h.k+(want-h.k)*Math.min(1,dt*2.5);herdPose(h,k);
+    h.head.rotation.x=h.hr+k*(1.35+Math.sin(t*5)*.07);if(h.tail)h.tail.rotation.z=Math.sin(t*2.2)*.25;}}
 
 // ---- Wildlife: deer herds roam the open country. They graze, bolt when you come close, and can be hunted for venison (best on horseback) ----
 var DEER=null,deerTpl=null;const DEER_S=1.4,DEER_N=14,DEER_HERD=4,DEER_ACTIVE=190;let deerT=0;
