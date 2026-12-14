@@ -876,6 +876,31 @@ function animalSound(kind,x,z){
     for(let i=0;i<4&&plots.length;i++){const p=pick(plots);spawn('field',p.x+(p.x<X?7.4:-7.4),p.z,true);villagers[villagers.length-1].plot=p;}
   });
 })();
+// ---- Oyo bell tower: the great bell swings and tolls whenever war, battle or a capture shakes the realm ----
+const bellS={ang:0,vel:0,strikes:[],dir:1,t:0};
+function bellRing(n){try{if(!window.OYO_BELL||bellS.strikes.length)return;const now=performance.now();for(let i=0;i<(n||6);i++)bellS.strikes.push(now+i*1100);}catch(e){}}
+function bellTone(vol){
+  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+    const t=AC.currentTime+.01,out=AC.createGain();out.gain.value=.38*vol;out.connect(AC.destination);
+    const f0=174.6;
+    [[.5,.5],[1,1],[1.19,.6],[1.5,.5],[2,.4],[2.5,.25],[3.01,.2],[4.2,.12]].forEach(([r,a])=>{
+      const o=AC.createOscillator(),g=AC.createGain(),d=4.6/Math.sqrt(r*2);
+      o.type='sine';o.frequency.value=f0*r;
+      g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+      o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.05);});
+  }catch(e){}
+}
+(function bellLoop(){
+  requestAnimationFrame(bellLoop);
+  const B=window.OYO_BELL;if(!B)return;
+  const now=performance.now(),dt=Math.min(.05,(now-(bellS.t||now))/1000);bellS.t=now;
+  if(bellS.strikes.length&&bellS.strikes[0]<=now){
+    bellS.strikes.shift();bellS.dir=-bellS.dir;bellS.vel+=bellS.dir*3.4;
+    const v=Math.max(0,1-Math.hypot(B.x-hero.position.x,B.z-hero.position.z)/420);
+    if(v>.03)bellTone(v);}
+  bellS.vel+=(-9*bellS.ang-.35*bellS.vel)*dt;bellS.ang+=bellS.vel*dt;
+  B.pv.rotation.x=Math.max(-1,Math.min(1,bellS.ang));
+})();
 // ---- Outer districts: watchtowers, a bell tower, tall guild houses and storey houses stand in the open country BESIDE and BEHIND each castle (never in front of the gate) ----
 (function buildOuterKingdom(){try{
   const WALL=[0xd9c6a0,0xcdb88f,0xe2d3b0,0xc9b38a],SHUT=[0x6a8a4a,0x9a4a3a,0x4a6a8a,0x8a6a45],TIM=0x5a3d26,PLINTH0=0x8d8782,DARKW=0x3a2a22,SQ=Math.SQRT2;
@@ -977,7 +1002,15 @@ function animalSound(kind,x,z){
       add(w+1.6,.9,w+1.6,PLINTH,cx,0,cz);add(w+1.2,1,w+1.2,PLINTH,cx,h,cz);                      // plinth and the gallery floor
       const y1=h+1,P=w/2-.7;
       for(const sx of[-1,1])for(const sz of[-1,1])add(1.4,5.2,1.4,stoneC,cx+sx*P,y1,cz+sz*P);   // belfry pillars
-      add(2.2,2.6,2.2,0xd4a853,cx,y1+1,cz);add(.3,1.2,.3,TIM,cx,y1+3.6,cz);                        // the bell
+      if(OY){ // Oyo: a real bell hung from a beam, free to swing and toll
+        add(w-1.4,.35,.35,TIM,cx,y1+4.25,cz);
+        const pv=new THREE.Group();pv.position.set(X+cx,y1+4.4,Z+cz);scene.add(pv);
+        const bm=new THREE.MeshLambertMaterial({color:0xd4a853,emissive:0x3a2a08,side:THREE.DoubleSide});
+        const bl=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.3,0],[.34,-.35],[.5,-1],[.75,-1.8],[1.15,-2.5],[1.25,-2.6]].map(q=>new THREE.Vector2(q[0],q[1])),20),bm);
+        bl.position.y=-.2;pv.add(bl);
+        const cl=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshLambertMaterial({color:0x4a3a2a}));cl.position.y=-2.85;pv.add(cl);
+        window.OYO_BELL={pv,x:X+cx,y:y1+2,z:Z+cz};
+      }else{add(2.2,2.6,2.2,0xd4a853,cx,y1+1,cz);add(.3,1.2,.3,TIM,cx,y1+3.6,cz);}                        // the bell
       add(w+1.2,.7,w+1.2,PLINTH,cx,y1+5.2,cz);
       if(!OY)for(const sg of[-1,1]){const cy=h*.62;                                                       // clock faces and hands
         add(3.6,3.6,.3,0xf4efe0,cx,cy,cz+sg*(w/2+.1));add(.2,1.3,.12,0x2a1a10,cx,cy+1.8,cz+sg*(w/2+.3));add(1,.2,.12,0x2a1a10,cx+.45,cy+1.7,cz+sg*(w/2+.3));
@@ -1472,6 +1505,8 @@ Net.on('chat',m=>{
 });
 Net.on('leave',m=>removePeer(m.id));
 Net.on('news',m=>{if(m.k==='relic'||m.k==='raid'||m.k==='wk'||m.k==='dp'||m.k==='arr'||m.k==='tr')return;const q=SEATS.find(z=>z.id===m.s);logLine('Realm',m.text||((m.n||'A ruler')+(m.k==='war'?' declares war on ':' has captured ')+(q?q.name:'a castle')+'!'));});
+Net.on('news',m=>{if(m.k==='war'||m.k==='capture')bellRing(6);else if(m.k==='raid')bellRing(3);});
+Net.on('battle',m=>{if(m.k==='muster')bellRing(5);else if(m.k==='fight')bellRing(8);});
 const news=(k,seat)=>{Net.send({t:'news',k,s:seat,n:player.name||'Wanderer'});};
 addEventListener('pagehide',()=>Net.send({t:'leave'}));
 
@@ -1605,7 +1640,7 @@ function showWin(){
     [['Keep playing',()=>{capMsg='Every seat is yours. Long live the crown!';capT=6;}],['New game',()=>{try{localStorage.removeItem('crown-ash-3d');}catch(e){}location.reload();}]]);
 }
 function defeat(){
-  if(fallen||cardOpen)return;fallen=true;heroHP=0;
+  if(fallen||cardOpen)return;fallen=true;bellRing(3);heroHP=0;
   const lost=Math.floor(coin*.25);deathFX({g:hero});FX.hurt=1;
   showCard('lose','You have fallen','You will wake in a sick bed at the Royal Infirmary. You lose '+lost+' coin.',[['Rise again',()=>{
     spend(lost,'loss');for(const q of SEATS){q.active=false;q.war=0;}
@@ -1643,9 +1678,9 @@ function update(dt){
     const L=live(s.foes);
     if(L.length){const d=Math.hypot(hero.position.x-s.gx,hero.position.z-s.gz);
       // a rival never fights until war is declared on it: it is warned, opens its gate and forms ranks first
-      if(s.war===1){s.warT-=dt;if(s.warT<=0){s.war=2;s.active=true;capMsg=s.name+' marches out to battle!';capT=4;}}
+      if(s.war===1){s.warT-=dt;if(s.warT<=0){s.war=2;s.active=true;bellRing(5);capMsg=s.name+' marches out to battle!';capT=4;}}
       else if(s.war===2){if(!inside&&d>140){s.war=0;s.active=false;capMsg='You withdrew. '+s.name+' stands down.';capT=4;}else{s.active=true;active.push(...L);}}}
-    else if(!s.captured){s.captured=true;s.active=false;s.war=0;s.owner='player';s.flag.material.color.setHex(UNI.tunic);
+    else if(!s.captured){s.captured=true;bellRing(4);s.active=false;s.war=0;s.owner='player';s.flag.material.color.setHex(UNI.tunic);
       s.guards=postGuards(s,UNI);heroHP=Math.max(1,heroHP-18);earn(25,'capture');save();news('capture',s.id);dpSpoils(s);capMsg='Captured '+s.name+'! You are wounded (18 HP lost) but alive.';capT=6;}
   }
   if(!won&&SEATS.every(q=>q===home||q.captured||heldBy(q))){won=true;save();setTimeout(showWin,2200);}
@@ -1784,13 +1819,13 @@ function model(t){
     // a walled compound: cell block, guardhouse and warden's lodge round a yard. The gate faces +z.
     const sign=(p,txt,x,y,z)=>{const cv=document.createElement('canvas');cv.width=256;cv.height=64;const c=cv.getContext('2d');c.fillStyle='#2a2522';c.fillRect(0,0,256,64);c.strokeStyle='#8a8f99';c.lineWidth=4;c.strokeRect(3,3,250,58);c.fillStyle='#d9d2c3';c.font='bold 34px Georgia';c.textAlign='center';c.fillText(txt,128,44);
       const sg=new THREE.Mesh(new THREE.PlaneGeometry(4,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));sg.position.set(x,y,z);p.add(sg);};
-    mk(g,26,.06,22.4,0x8f8266,0,.05,0);                                              // packed-earth yard
+    mk(g,34,.06,30.4,0x8f8266,0,.05,-3);                                              // packed-earth yard
     const wall=(w,d,x,z)=>{mk(g,w,3,d,ST,x,0,z);mk(g,w+.4,.35,d+.4,CAP,x,3,z);};     // perimeter wall with a gate gap in front
-    wall(28.8,.9,0,-12);wall(.9,24.9,-14,0);wall(.9,24.9,14,0);wall(11.5,.9,-8.25,12);wall(11.5,.9,8.25,12);
-    for(let x=-13;x<=13;x+=2.6)mk(g,1.1,.8,1.1,ST,x,3.35,-12);                        // battlements
-    for(let z=-9.5;z<=9.5;z+=2.6)for(const e of[-1,1])mk(g,1.1,.8,1.1,ST,e*14,3.35,z);
-    for(const e of[-1,1])for(let x=3.6;x<=12.6;x+=2.6)mk(g,1.1,.8,1.1,ST,e*x,3.35,12);
-    for(const a of[-1,1])for(const b of[-1,1]){mk(g,3.2,5.4,3.2,GR,a*14,0,b*12);mk(g,3.8,.5,3.8,CAP,a*14,5.4,b*12);} // corner towers
+    wall(36.8,.9,0,-18);wall(.9,30.9,-18,-3);wall(.9,30.9,18,-3);wall(15.5,.9,-10.25,12);wall(15.5,.9,10.25,12);
+    for(let x=-16.9;x<=17;x+=2.6)mk(g,1.1,.8,1.1,ST,x,3.35,-18);                        // battlements
+    for(let z=-15.5;z<=9.6;z+=2.6)for(const e of[-1,1])mk(g,1.1,.8,1.1,ST,e*18,3.35,z);
+    for(const e of[-1,1])for(let x=3.6;x<=16.6;x+=2.6)mk(g,1.1,.8,1.1,ST,e*x,3.35,12);
+    for(const a of[-1,1])for(const b of[-18,12]){mk(g,3.2,5.4,3.2,GR,a*18,0,b);mk(g,3.8,.5,3.8,CAP,a*18,5.4,b);} // corner towers
     for(const e of[-1,1]){mk(g,1.4,5.2,1.4,GR,e*2.9,0,12);mk(g,.25,2.8,2.3,DK,e*2.35,0,10.9);lantern(g,e*2.9,5.7,12,5);} // gate posts, leaves swung open
     mk(g,7.2,.9,1.3,CAP,0,3.9,12);sign(g,'PRISON',0,4.35,12.67);                       // gate lintel and sign
     // 1. cell block at the back
@@ -1821,7 +1856,18 @@ function model(t){
   return g;
 }
 let hidSeq=0;
-const PR_COLS=[[0,-12,14.4,.45],[-14,0,.45,12.45],[14,0,.45,12.45],[-8.25,12,5.75,.45],[8.25,12,5.75,.45],[0,-6,5.3,4.3],[9,7.5,3.1,2.6],[-9,6.5,3.6,2.6],[-14,-12,1.7,1.7],[14,-12,1.7,1.7],[-14,12,1.7,1.7],[14,12,1.7,1.7]]; // prison compound: walls with a gate gap, three buildings, four towers
+const PR_COLS=[[0,-18,18.4,.45],[-18,-3,.45,15.45],[18,-3,.45,15.45],[-10.25,12,7.75,.45],[10.25,12,7.75,.45],[0,-6,5.3,4.3],[9,7.5,3.1,2.6],[-9,6.5,3.6,2.6],[-18,-18,1.7,1.7],[18,-18,1.7,1.7],[-18,12,1.7,1.7],[18,12,1.7,1.7]];; // prison compound: walls with a gate gap, three buildings, four towers
+// ---- prison garrison: 6 guards: 2 at the main gate, 2 at the cell door, 1 on the cell roof, 1 in the back yard. They follow the compound when it is moved or turned, and go when it is removed ----
+const PR_GUARDS=[[-1.6,13.2,0,0],[1.6,13.2,0,0],[-1.35,-.2,0,0],[1.35,-.2,0,0],[0,-6,5.6,0],[0,-14,0,Math.PI]]; // local x, z, height, facing (0 = facing out through the gate)
+const prGuardSets=[];
+function prGuardSync(){
+  if(home)for(const d of decor)if(d.type==='prison'&&!d.pgOK&&(d.pgTry=(d.pgTry||0)+1)<60){
+    try{prGuardSets.push({d,us:PR_GUARDS.map(()=>makeUnit(UNI,d.x,d.z))});d.pgOK=true;}catch(e){}}
+  for(let i=prGuardSets.length-1;i>=0;i--){const S=prGuardSets[i];
+    if(!decor.includes(S.d)){for(const u of S.us){scene.remove(u.g);u.araGone=true;}prGuardSets.splice(i,1);continue;}
+    const gp=S.d.g.position,r=S.d.g.rotation.y,cs=Math.cos(r),sn=Math.sin(r);
+    S.us.forEach((u,k)=>{const[lx,lz,ly,f]=PR_GUARDS[k];u.g.position.set(gp.x+lx*cs+lz*sn,ly,gp.z-lx*sn+lz*cs);u.g.rotation.y=r+f;});}}
+(function prGuardLoop(){requestAnimationFrame(prGuardLoop);try{prGuardSync();}catch(e){}})();
 function prisonCols(d){if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}
   const r=d.rot||0,cs=Math.round(Math.cos(r)),sn=Math.round(Math.sin(r));
   d.cols=PR_COLS.map(([lx,lz,hw,hd])=>({x:d.x+lx*cs+lz*sn,z:d.z-lx*sn+lz*cs,hw:sn?hd:hw,hd:sn?hw:hd}));for(const c of d.cols)colliders.push(c);}
@@ -1835,14 +1881,14 @@ function addDecor(t,x,z,hid,rot){
   decor.push(d);return d;
 }
 function removeDecor(d){scene.remove(d.g);for(let i=snowCaps.length-1;i>=0;i--)if(snowCaps[i].parent===d.g)snowCaps.splice(i,1);decor=decor.filter(e=>e!==d);if(d.col)colliders.splice(colliders.indexOf(d.col),1);if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}}
-function spot(){const h=hero.rotation.y,k=inside?4:(((carried||tool)==='prison')?19:7);return{x:Math.round((hero.position.x+Math.sin(h)*k)/2)*2,z:Math.round((hero.position.z+Math.cos(h)*k)/2)*2};}
+function spot(){const h=hero.rotation.y,k=inside?4:(((carried||tool)==='prison')?22:7);return{x:Math.round((hero.position.x+Math.sin(h)*k)/2)*2,z:Math.round((hero.position.z+Math.cos(h)*k)/2)*2};}
 function validSpot(p,t){
   if(!home)return false;if(INDOOR[t])return room!==WARD&&room!==SUMMIT&&inside&&keep===home&&!visitFrom&&Math.abs(p.x-RX())<(room>=10?HS_X-1.8:13)&&Math.abs(p.z-IZ)<(room>=10?HS_Z-1.8:10.5)&&!colliders.some(c=>Math.abs(p.x-c.x)<c.hw+1.6&&Math.abs(p.z-c.z)<c.hd+1.6)&&!decor.some(d=>Math.hypot(d.x-p.x,d.z-p.z)<2.6);const r=Math.hypot(p.x-home.cx,p.z-home.cz);
   const big=t==='prison';if(p.x<WORLD.x0+4||p.x>WORLD.x0+WORLD.w-4||p.z<WORLD.z0+4||p.z>WORLD.z0+WORLD.h-4)return false; // build anywhere in the kingdom: only the world edge limits you
   const m=t==='farm'?6.5:big?15:3;if(RDR.some(c=>Math.abs(p.x-c.x)<c.hw+m&&Math.abs(p.z-c.z)<c.hd+m))return false;
   for(const c of colliders)if(Math.abs(p.x-c.x)<c.hw+(big?15:5)&&Math.abs(p.z-c.z)<c.hd+(big?15:5))return false;
   for(const c of reserved)if(Math.abs(p.x-c.x)<c.hw+(big?15:4)&&Math.abs(p.z-c.z)<c.hd+(big?15:4))return false;
-  for(const d of decor)if(Math.hypot(d.x-p.x,d.z-p.z)<((t==='prison'&&d.type==='prison')?30:(t==='prison'||d.type==='prison')?19:(t==='farm'||d.type==='farm')?8:(SOLID[t]||SOLID[d.type]?7:3.5)))return false;
+  for(const d of decor)if(Math.hypot(d.x-p.x,d.z-p.z)<((t==='prison'&&d.type==='prison')?40:(t==='prison'||d.type==='prison')?26:(t==='farm'||d.type==='farm')?8:(SOLID[t]||SOLID[d.type]?7:3.5)))return false;
   return true;
 }
 function nearDecor(){let b=null,bd=10;for(const d of decor){const k=Math.hypot(d.x-hero.position.x,d.z-hero.position.z)-(d.type==='prison'?8:0);if(k<bd){bd=k;b=d;}}return b;}
@@ -1876,11 +1922,11 @@ function econ(dt){
     for(let i=0;i<b&&army.length<36;i++)army.push(makeUnit(UNI,home.sx,home.sz));}
 }
 function warTarget(){if(!isKing())return null;let b=null,bd=75;for(const s of SEATS){if(s===home||s.captured||s.war||dsBound(s)||heldBy(s)||!live(s.foes).length)continue;const d=Math.hypot(hero.position.x-s.gx,hero.position.z-s.gz);if(d<bd){bd=d;b=s;}}return b;}
-function declareWar(s){news('war',s.id);dsSetWar(s);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
+function declareWar(s){bellRing(8);news('war',s.id);dsSetWar(s);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
 const FOE_NEAR=11;
 function prisonPos(){const d=decor.find(e=>e.type==='prison');if(d)return d;const g=home&&home.gaol;return g?{x:g.fx-3,z:g.pz,gaol:true}:null;} // the Shop prison if built, else the castle's own gaol
 function pSpot(pr,k){if(pr.gaol)return[pr.x-Math.floor(k/3)*2.2,pr.z+(k%3-1)*2.2];const r=pr.rot||0,sn=Math.sin(r),cs=Math.cos(r),lx=(k%3-1)*2.2,lz=2+Math.floor(k/3)*2.2;return[pr.x+lx*cs+lz*sn,pr.z-lx*sn+lz*cs];}
-const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=prisonPos();if(!pr)return null;const r=pr.gaol?0:(pr.rot||0),ox=pr.gaol?0:Math.sin(r)*3,oz=pr.gaol?0:Math.cos(r)*3;return Math.hypot(pr.x+ox-hero.position.x,pr.z+oz-hero.position.z)<(pr.gaol?9:16)?pr:null;};
+const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=prisonPos();if(!pr)return null;const r=pr.gaol?0:(pr.rot||0),ox=pr.gaol?0:Math.sin(r)*3,oz=pr.gaol?0:Math.cos(r)*3;return Math.hypot(pr.x+ox-hero.position.x,pr.z+oz-hero.position.z)<(pr.gaol?9:19)?pr:null;};
 const foeNear=()=>active.some(u=>Math.hypot(u.g.position.x-hero.position.x,u.g.position.z-hero.position.z)<FOE_NEAR);
 function actState(){
   if(inside&&room===SUMMIT&&!nearExit()&&sumAtTable())return['Open the council',false];
