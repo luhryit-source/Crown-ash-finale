@@ -582,7 +582,7 @@ function applyRank(){try{const k=isKing();
 }catch(e){}}
 
 (function(){const mb=document.getElementById('menubtn'),mn=document.getElementById('menu');
-mb.addEventListener('click',()=>{const o=mn.classList.toggle('open');mb.textContent=o?'Menu ▴':'Menu ▾';});
+mb.addEventListener('click',()=>{mn.style.display='';const o=mn.classList.toggle('open');mb.textContent=o?'Menu ▴':'Menu ▾';});
 mn.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.id!=='form'&&b.id!=='mount'&&b.id!=='botbtn'){mn.classList.remove('open');mb.textContent='Menu ▾';}});})();
 const mountEl=document.getElementById('mount');
 mountEl.addEventListener('click',()=>{
@@ -593,7 +593,7 @@ mountEl.addEventListener('click',()=>{
 function ride(){
   const on=mounted&&!inside,sw=legL.rotation.x;
   if(steed){steed.g.visible=on;steed.legs[0].rotation.x=sw*.7;steed.legs[1].rotation.x=-sw*.7;}
-  rider.position.y=on?1.05:0;speed=(on?42:15)*(onRoad()?1.3:(!inside&&nearRiver(hero.position.x,hero.position.z,-1.5)?.55:1));
+  rider.position.y=on?1.05:0;speed=(on?35:15)*(onRoad()?1.3:(!inside&&nearRiver(hero.position.x,hero.position.z,-1.5)?.55:1));
   for(const [l,d] of[[legL,-1],[legR,1]]){l.rotation.z=on?d*.5:0;if(on)l.rotation.x=-.5;}
 }
 function banner(u){
@@ -923,15 +923,17 @@ addEventListener('pointerdown',e=>{
   hint.style.opacity=0;
   const r=stick.getBoundingClientRect();
   const inStick=e.clientX<r.right+50&&e.clientY>r.top-50&&e.clientX<innerWidth*0.5;
-  if(inStick&&joyId===null){joyId=e.pointerId;setJoy(e);}
-  else if(lookId===null){lookId=e.pointerId;lx=e.clientX;ly=e.clientY;}
+  if(inStick){joyId=e.pointerId;setJoy(e);} // a fresh press always takes over, even if an old release was lost
+  else{lookId=e.pointerId;lx=e.clientX;ly=e.clientY;}
 });
 addEventListener('pointermove',e=>{
   if(e.pointerId===joyId)setJoy(e);
   else if(e.pointerId===lookId){yaw-=(e.clientX-lx)*0.006;pitch=Math.max(-0.5,Math.min(1.0,pitch+(e.clientY-ly)*0.004));lx=e.clientX;ly=e.clientY;}
 });
 function up(e){if(e.pointerId===joyId){joyId=null;joy={x:0,y:0};knob.style.transform='';}if(e.pointerId===lookId)lookId=null;}
-addEventListener('pointerup',up);addEventListener('pointercancel',up);
+addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
+const tEnd=e=>{if(!e.touches||e.touches.length===0){joyId=null;lookId=null;joy={x:0,y:0};knob.style.transform='';}};
+addEventListener('touchend',tEnd,true);addEventListener('touchcancel',tEnd,true); // safety net when no finger is left on the screen
 const vb=document.getElementById('view');
 vb.addEventListener('click',()=>{firstPerson=!firstPerson;vb.textContent=firstPerson?'Third person':'First person';hero.visible=!firstPerson;});
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
@@ -2192,9 +2194,9 @@ function mkRender(){mkEl.innerHTML='';const E=(t,tx,par,st)=>{const e=document.c
     if(mi>=0){B('Buy',()=>{if(coin>=p&&bagN()<capN()){spend(p,'goods');bag[g]++;}},r,coin<p||bagN()>=capN());const sp=Math.floor(p*.8*(player.role==='merchant'?1.1:1));B('Sell all (+'+sp*bag[g]+')',()=>{const u=Math.min(bag[g],Math.floor(550/sp));if(!u)return;earn(sp*u,'market');bag[g]-=u;gsay('Sold '+u+' '+n+' in '+SEATS[mi].name+' for '+sp*u+' coin.');if(home&&home.id===SEATS[mi].id&&g==='grain')eco.food+=3*u;else if(home&&home.id!==SEATS[mi].id)logLine('Realm','Your goods now sell in '+SEATS[mi].name+'.');},r,!bag[g]);}}
   if(bag.fish)B('Feed '+bag.fish+' fish to your people (+food)',()=>{eco.food+=6*bag.fish;gsay('Your people feast on fresh river fish.');bag.fish=0;},E('div'));
   E('h4','Personal caravan',null,'margin:8px 0 2px;color:#f2cf82');
-  if(!pc)B('Buy a personal caravan (250 coin): carries 48 goods, trades for you',()=>{if(coin<250)return;spend(250,'wagon');pc={t0:0,dur:0};gsay('Your caravan wagon now follows you.');},E('div'),coin<250);
+  if(!pc)B('Buy a personal caravan (250 coin): carries 48 goods, trades for you',()=>{if(coin<250)return;spend(250,'wagon');pc={t0:0,dur:0};gsay('Your caravan wagon is parked at the corner of your castle.');},E('div'),coin<250);
   else if(pr){E('div','Your caravan travels to '+SEATS[pc.d].name+' and back. Back in '+Math.ceil((pc.t0+2*pc.dur-Date.now())/1000)+'s.');}
-  else{E('div','Your wagon waits beside you. Dispatch it with your goods: it sells at the far kingdom, buys its specialty and brings the profit home (bandits may strike).');const[ni]=nearSeat();
+  else{E('div','Your wagon is parked at the corner of your castle. Dispatch it with your goods: it sells at the far kingdom, buys its specialty and brings the profit home (bandits may strike).');const[ni]=nearSeat();
     SEATS.forEach((q,d)=>{if(d===ni)return;B('Send to '+q.name+' ('+specOf(d)+')',()=>{const pts=cvPath(SEATS[ni],SEATS[d]);let tot=0;for(let k=1;k<pts.length;k++)tot+=Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z);let v=0;for(const[g]of GD){v+=bag[g]*Math.floor(gPrice(d,g)*.95);bag[g]=0;}
       const band=Math.random()<.15;if(band)v=Math.floor(v/2);const sg=specOf(d),u=Math.min(40,Math.floor(v*.4/gPrice(d,sg)));pc={a:ni,d,t0:Date.now(),dur:Math.max(50,tot/10)*1000,res:{coin:Math.floor(v*.6),g:sg,u,band}};gsay('Your caravan leaves for '+q.name+'.');},E('div'),false);});}
   mkEl.style.display='block';}
@@ -2207,14 +2209,14 @@ function fcTick(dt){
   if(pc.res&&now>=pc.t0+2*pc.dur){const r=pc.res;earn(r.coin,'caravan');bag[r.g]=Math.min(capN(),bag[r.g]+r.u);gsay('Your caravan returned from '+SEATS[pc.d].name+(r.band?', robbed by bandits,':'')+' with '+r.coin+' coin and '+r.u+' '+r.g+'.');pc={t0:0,dur:0};save();}
   let tx,tz,hd,mv=false;
   if(pc.res){const el=now-pc.t0,out=el<pc.dur,f=out?el/pc.dur:1-(el-pc.dur)/pc.dur,pts=cvPath(SEATS[pc.a],SEATS[pc.d]),at=u=>{let tot=0,sg=[];for(let k=1;k<pts.length;k++){const d=Math.hypot(pts[k].x-pts[k-1].x,pts[k].z-pts[k-1].z);sg.push(d);tot+=d;}let d=Math.max(0,Math.min(1,u))*tot,k=0;while(k<sg.length-1&&d>sg[k]){d-=sg[k];k++;}const t=sg[k]?d/sg[k]:0;return[pts[k].x+(pts[k+1].x-pts[k].x)*t,pts[k].z+(pts[k+1].z-pts[k].z)*t];},a=at(f),b=at(f+(out?.01:-.01));tx=a[0];tz=a[1];hd=Math.atan2(b[0]-a[0],b[1]-a[1]);mv=true;pcG.position.set(tx,0,tz);pcG.rotation.y=hd;}
-  else{const ha=hero.rotation.y;tx=hero.position.x-Math.sin(ha)*9;tz=hero.position.z-Math.cos(ha)*9;const dx=tx-pcG.position.x,dz=tz-pcG.position.z,d=Math.hypot(dx,dz);if(d>60)pcG.position.set(tx,0,tz);else if(d>.6){pcG.position.x+=dx*Math.min(1,dt*3);pcG.position.z+=dz*Math.min(1,dt*3);mv=d>1.2;let q=Math.atan2(dx,dz)-pcG.rotation.y;q=Math.atan2(Math.sin(q),Math.cos(q));pcG.rotation.y+=q*Math.min(1,dt*4);}}
+  else{const hs=home||SEATS[0];tx=hs.cx+52;tz=hs.cz+36;const dx=tx-pcG.position.x,dz=tz-pcG.position.z,d=Math.hypot(dx,dz);let want=Math.PI/2;if(d>140)pcG.position.set(tx,0,tz);else if(d>.8){const st=Math.min(d,16*dt);pcG.position.x+=dx/d*st;pcG.position.z+=dz/d*st;mv=true;want=Math.atan2(dx,dz);}let q=want-pcG.rotation.y;q=Math.atan2(Math.sin(q),Math.cos(q));pcG.rotation.y+=q*Math.min(1,dt*4);} // parked at the castle's corner
   pcH[0].rotation.x=mv?Math.sin(fishT*6)*.5:0;pcH[1].rotation.x=mv?-Math.sin(fishT*6)*.5:0;}
 const pcG=new THREE.Group(),pcH=horse(pcG,'pc',0x6a4a30,0x7ec8e3);pcG.visible=false;
 {const m=(w,h,d,c,x,y,z)=>{const q=new THREE.Mesh(roundGeo(w,h,d),new THREE.MeshLambertMaterial({color:c}));q.position.set(x,y+h/2,z);pcG.add(q);};m(3.2,1,5,0x4a3220,0,1.1,-5);m(3.4,2.2,4.6,0x7ec8e3,0,2.1,-5);for(const x of[-1.8,1.8])for(const z of[-3,-7])m(.4,2,2,0x2a1a12,x,0,z);const pl=mkPlate('Personal caravan','Your merchants');pl.position.y=6;pcG.add(pl);}
 scene.add(pcG);
 const fb=document.createElement('button');fb.id='fishbtn';fb.style.cssText='position:fixed;right:20px;bottom:calc(env(safe-area-inset-bottom,0px) + 190px);padding:10px 14px;border-radius:22px;border:1px solid #f2cf82;background:rgba(40,90,130,.92);color:#fff;font:15px Georgia;z-index:6;display:none';document.body.appendChild(fb);
 fb.addEventListener('click',e=>{e.stopPropagation();fsAct();});
-{const b=document.createElement('button');b.textContent='Goods & caravan';b.addEventListener('click',()=>{document.getElementById('menu').style.display='none';mkRender();});document.getElementById('menu').appendChild(b);}
+{const b=document.createElement('button');b.textContent='Goods & caravan';b.addEventListener('click',()=>{mkRender();});document.getElementById('menu').appendChild(b);}
 // ---- Role jobs: every role has its own errand, so a Farmer, Knight, Merchant, Innkeeper and Ruler each have something to do ----
 const JBS={knight:['Patrol',0x6aa8ff,'+35 coin'],farmer:['Harvest',0x7cd45a,'+50 food, +15 coin'],merchant:['Deliver goods',0xffb347,'+55 coin'],innkeeper:['Serve ale',0xe0a060,'+35 coin, +3 loyalty'],ruler:['Collect tribute',0xd9a6ff,'+30 coin, +5 loyalty'],healer:['Tend the sick',0xff7a7a,'+40 coin, +3 renown']};
 let jb=null,jbG=null,jbN=0,jbWait=4,jbH=0;
@@ -2703,7 +2705,7 @@ function carCall(){
   let o=carOff(hx+6,hz);if(Math.hypot(o.x-hx,o.z-hz)>8.5)o={x:hx+6,z:hz};
   car.go={x:o.x,z:o.z,name:'you',path:carRoute(car.x,car.z,o.x,o.z),pi:1,call:true};car.v=0;carNetT=0;
   capMsg='Carriage called. Wait here and it will come to you.';capT=5;}
-{const b=document.createElement('button');b.textContent='Call carriage';b.addEventListener('click',()=>{document.getElementById('menu').style.display='none';carCall();});const hb=document.getElementById('home');hb.parentNode.insertBefore(b,hb);}
+{const b=document.createElement('button');b.textContent='Call carriage';b.addEventListener('click',()=>{carCall();});const hb=document.getElementById('home');hb.parentNode.insertBefore(b,hb);}
 carBtn.addEventListener('click',()=>{
   if(!home||inside||carOn||jailT||cardOpen)return;
   const dd=q=>{const o=carSpot(q);return Math.hypot(o.x-car.x,o.z-car.z);},nr=SEATS.reduce((b,q)=>dd(q)<dd(b)?q:b);
@@ -2952,7 +2954,7 @@ tutBtn('Show arrow',()=>{
 const tutArrowBtn=tutBox.lastChild;
 tutBtn('Skip step',()=>tutSet(tut+1));
 tutBtn('Skip all',()=>tutSet(TUT.length));
-{const b=document.createElement('button');b.textContent='How to play';b.addEventListener('click',()=>{document.getElementById('menu').style.display='none';tutSet(0);});const hb=document.getElementById('home');hb.parentNode.insertBefore(b,hb);}
+{const b=document.createElement('button');b.textContent='How to play';b.addEventListener('click',()=>{tutSet(0);});const hb=document.getElementById('home');hb.parentNode.insertBefore(b,hb);}
 function tutTick(){
   const on=!!home&&tut<TUT.length;tutBox.style.display=on?'':'none';document.body.classList.toggle('tut',on);
   if(!on)return;
