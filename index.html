@@ -3367,12 +3367,12 @@ try{const NN=[[rxEl,'Relic'],[jbEl,'Errand'],[cvEl,'Caravan'],[wrEl,'Wraiths'],[
 }catch(e){}
 
 // ---- Realistic warriors: Ara 3D Gen Maasai model (embedded, ~1 MB, 12.7k tris) replaces the blocky swordsmen nearest the hero; everyone else (and the king) stays blocky ----
-const ARA_MAX=5,ARA_NEAR=30;let araTpl=null,araAll=[],araOn=[],araT=0;
-{const _mk=makeUnit;makeUnit=function(c,x,z){const u=_mk(c,x,z);if(u&&u.kind==='sword')araAll.push(u);return u;};}
+const ARA_MAX=24,ARA_NEAR=110;let araTpl=null,araAll=[],araOn=[],araT=0;
+{const _mk=makeUnit;makeUnit=function(c,x,z){const u=_mk(c,x,z);if(u&&(u.kind==='sword'||u.kind==='cavalry'))araAll.push(u);return u;};}
 function araGo(r,n,ts){const a=r.acts[n];if(!a)return;a.timeScale=ts||1;if(r.cur===a)return;a.reset().fadeIn(.18).play();if(r.cur)r.cur.fadeOut(.18);r.cur=a;}
 function araIn(u){const m=THREE.SkeletonUtils.clone(araTpl.scene);m.scale.setScalar(1.75);const mix=new THREE.AnimationMixer(m),acts={};
   for(const c of araTpl.anims){const a=mix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}acts[c.name]=a;}
-  const hid=u.g.children.slice();hid.forEach(o=>o.visible=false);u.g.add(m);u.ara={m,mix,acts,cur:null,hid,last:new THREE.Vector3().copy(u.g.position),sw:0};araGo(u.ara,'Sword idle (guard)',1);araOn.push(u);}
+  const cav=u.kind==='cavalry',hid=cav?u.g.children.slice(3,5):u.g.children.slice(0,4);hid.forEach(o=>o.visible=false);if(cav)m.position.set(0,.85,.08);u.g.add(m);u.ara={m,mix,acts,cur:null,hid,last:new THREE.Vector3().copy(u.g.position),sw:0,acc:0};araGo(u.ara,cav?'Ride horse (trot)':'Sword idle (guard)',cav?.001:1);araOn.push(u);}
 function araOut(u){const r=u.ara;if(!r)return;u.g.remove(r.m);r.mix.stopAllAction();r.hid.forEach(o=>o.visible=true);u.ara=null;}
 function araTick(dt){if(!araTpl)return;
   araT-=dt;if(araT<=0){araT=.3;araAll=araAll.filter(u=>u.g.parent&&!u.dead);
@@ -3381,15 +3381,15 @@ function araTick(dt){if(!araTpl)return;
     for(const u of c)if(!u.ara)araIn(u);}
   for(const u of araOn){const r=u.ara,p=u.g.position,v=Math.hypot(p.x-r.last.x,p.z-r.last.z)/Math.max(dt,.001);r.last.copy(p);
     if(r.sw>0)r.sw-=dt;else if(u.sw>0){r.sw=.9;const a=r.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(r.cur&&r.cur!==a)r.cur.fadeOut(.1);r.cur=a;}}
-    if(r.sw<=0){if(v>5)araGo(r,'Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)araGo(r,'Walk',Math.max(.7,Math.min(1.6,v/2.6)));else araGo(r,'Sword idle (guard)',1);}
-    r.mix.update(dt);}}
+    if(r.sw<=0){if(u.kind==='cavalry')araGo(r,'Ride horse (trot)',v>.6?Math.min(2,v/6+.4):.001);else if(v>5)araGo(r,'Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)araGo(r,'Walk',Math.max(.7,Math.min(1.6,v/2.6)));else araGo(r,'Sword idle (guard)',1);}
+    r.acc+=dt;if(Math.hypot(p.x-hero.position.x,p.z-hero.position.z)<45||r.acc>=.1){r.mix.update(r.acc);r.acc=0;}}} // far warriors animate at 10 fps to save heat
 (function(){try{
   const el=document.getElementById('ara-glb');if(!el)return;
   const ld=(src,ok)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>dbg('Ara warriors: '+src+' unavailable, keeping blocky warriors');document.head.appendChild(sc);};
   ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',()=>ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js',()=>{try{
     const bin=atob(el.textContent.trim()),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(u8.buffer,'',gltf=>{
-      gltf.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;});
+      gltf.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=true;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;});
       araTpl={scene:gltf.scene,anims:gltf.animations};
     },e=>dbg('Ara parse error: '+(e&&e.message||e)));
   }catch(e){dbg('Ara error: '+e.message);}}));
