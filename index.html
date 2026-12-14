@@ -800,16 +800,20 @@ function animalSound(kind,x,z){
     const add=(w,h,d,c,x,y,z)=>B.push([w,h,d,c,X+x,y+h/2,Z+z]);
     const win=(w,h,d,x,y,z)=>W.push([w,h,d,0,X+x,y+h/2,Z+z]);
     // is this spot inside the kingdom, beside/behind the castle, clear of roads, river, walls and other buildings?
-    const ok=(x,z,hw,hd)=>{
-      if(Math.hypot(x,z)+Math.max(hw,hd)>94)return false;               // stay on the kingdom's own grounds
-      if(z+hd>22&&Math.abs(x)-hw<70)return false;                       // never in front of the gate / village
+    const ok=(x,z,hw,hd,wide)=>{
+      if(Math.hypot(x,z)+Math.max(hw,hd)>(wide?140:94))return false;    // stay on the kingdom's own land
+      if(wide){if(z+hd>0&&z-hd<125&&Math.abs(x)-hw<75)return false;}   // keep the gate, village road and farms clear
+      else if(z+hd>22&&Math.abs(x)-hw<70)return false;                  // never in front of the gate / village
       if(Math.abs(x)-hw<50&&z+hd>-42)return false;                      // keep clear of the castle walls and corner towers
       const wx=X+x,wz=Z+z,m=Math.max(hw,hd)+4;
       if(nearRoad(wx,wz,m)||inBG(wx,wz,20))return false;
       if(wx-hw<WORLD.x0+25||wx+hw>WORLD.x1-25||wz-hd<WORLD.z0+25||wz+hd>WORLD.z1-25)return false;
       if(placed.some(p=>Math.abs(x-p.x)<hw+p.hw+3&&Math.abs(z-p.z)<hd+p.hd+3))return false;
       if(colliders.some(c=>Math.abs(wx-c.x)<hw+c.hw+2&&Math.abs(wz-c.z)<hd+c.hd+2))return false;
-      placed.push({x,z,hw,hd});return true;};
+      if(wide){if(placed.some(p=>p.c&&Math.hypot(x-p.x,z-p.z)<26))return false;                 // scattered, not bunched
+        if(T.some(t=>Math.abs(t[0]-wx)<hw+4&&Math.abs(t[1]-wz)<hd+4))return false;               // not inside a tree
+        if(reserved.some(c=>Math.abs(wx-c.x)<hw+c.hw+1&&Math.abs(wz-c.z)<hd+c.hd+1))return false;}
+      placed.push({x,z,hw,hd,c:!!wide});return true;};
     const hip=(cx,cz,y0,rw,rd,H,color,odd,snow)=>{ // pyramid roof over a rectangle (world footprint swapped when the house is turned)
       const sx=(odd?rd:rw)/SQ,sz=(odd?rw:rd)/SQ,m=new THREE.Mesh(hipGeo,new THREE.MeshLambertMaterial({color,map:TEX.roof}));
       m.scale.set(sx,H,sz);m.position.set(X+cx,y0+H/2,Z+cz);scene.add(m);
@@ -902,6 +906,27 @@ function animalSound(kind,x,z){
     const hs=[[-66,-6,1],[66,-6,3],[-66,13,1],[66,13,3],[-84,-12,1],[84,-12,3],[-84,8,1],[84,8,3],
               [-38,-56,0],[38,-56,0],[-30,-76,0],[30,-76,0],[-42,-74,0],[42,-74,0],[-88,-40,1],[88,-40,3]];
     for(const[x,z,o]of hs)house(x,z,o,pick([2,3,2,3,3]),pick([9,10,11]),pick([8,9]),false);
+
+    // ---- small one-storey cottages scattered across the whole kingdom, out into the countryside ----
+    function cottage(cx,cz,o){
+      const odd=o&1,w=pick([6,6.5,7]),d=pick([5,5.5,6]),FW=odd?d:w,FD=odd?w:d;
+      if(!ok(cx,cz,FW/2+1.4,FD/2+1.4,true))return false;
+      const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add(odd?d2:w2,h,odd?w2:d2,c,cx+wx,y,cz+wz);};
+      const LW=(w2,h,d2,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);win(odd?d2:w2,h,odd?w2:d2,cx+wx,y,cz+wz);};
+      const wc=pick(WALL),shut=pick(SHUT),base=.5,fh=3.2,y0=base+fh;
+      L(w+.4,base,d+.4,PLINTH,0,0,0);L(w,fh,d,wc,0,base,0);
+      for(const sx of[-1,1])for(const sz of[-1,1])L(.4,fh,.4,TIM,sx*w/2,base,sz*d/2);
+      L(w+.2,.3,d+.2,TIM,0,y0-.3,0);
+      L(1.4,2.3,.3,DARKW,0,base,d/2+.05);L(1.9,.3,.4,TIM,0,base+2.3,d/2+.1);for(const sx of[-1,1])L(.25,2.5,.4,TIM,sx*.8,base,d/2+.1);
+      for(const sx of[-1,1]){const wx2=sx*w*.3;LW(1,1.2,.25,wx2,base+1.1,d/2+.1);L(.25,1.2,.14,shut,wx2-.7,base+1.1,d/2+.1);L(.25,1.2,.14,shut,wx2+.7,base+1.1,d/2+.1);LW(.25,1.2,1,sx*(w/2+.1),base+1.1,0);}
+      const rw=w+1.6,rd=d+1.6,H=pick([3,3.4,3.8]),clx=w/2-1,clz=-(d/2-1),mm=Math.max((Math.abs(clx)+.6)/(rw/2),(Math.abs(clz)+.6)/(rd/2)),hc=H*(1-Math.min(.9,mm))+1.4;
+      L(1.1,hc,1.1,PLINTH,clx,y0-.2,clz);L(1.4,.22,1.4,0x4a443d,clx,y0-.2+hc,clz);
+      hip(cx,cz,y0,rw,rd,H,pick([roofBase.clone().multiplyScalar(.9+rr()*.25).getHex(),0xa88f55,0x8a6a45]),odd,1);
+      {const[lx2,lz2]=rot(o,1.3,d/2+.6);lantern(scene,X+cx+lx2,2.4,Z+cz+lz2,3);}
+      colliders.push({x:X+cx,z:Z+cz,hw:FW/2+.5,hd:FD/2+.5});return true;
+    }
+    // random spots all round the castle, from the kingdom green out to the far fields (the gate, village road and farms are left alone)
+    for(let n=0,got=0;n<500&&got<16;n++){const a=rr()*Math.PI*2,r=48+rr()*92;if(cottage(Math.cos(a)*r,Math.sin(a)*r,Math.floor(rr()*4)))got++;}
 
     const mesh=(key,list,mat)=>{const m=new THREE.Mesh(merged(key,list),mat);scene.add(m);return m;};
     mesh('vilx'+si,B,unitMat);mesh('vilwx'+si,W,winMat);
