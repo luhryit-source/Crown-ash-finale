@@ -423,14 +423,49 @@ for(const s of SEATS){
     g.fillStyle='#2b1a10';g.fillRect(0,0,1024,192);g.strokeStyle='#f2cf82';g.lineWidth=12;g.strokeRect(14,14,996,164);
     g.fillStyle='#ffe3a0';g.font='bold 112px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('AAFIN OYO',512,102,940);
     const t=new THREE.CanvasTexture(c);t.anisotropy=4;const sg=new THREE.Mesh(new THREE.PlaneGeometry(15,2.8),new THREE.MeshBasicMaterial({map:t}));
-    sg.position.set(X,16,Z-18+8.3);sg.userData.noShadow=true;scene.add(sg);}roof(22,9,KPof(s)?KPof(s).arch.thatch:s.color,X,18,Z-18);snowCap(scene,22,9,X,18,Z-18);
+    sg.position.set(X,16,Z-18+8.3);sg.userData.noShadow=true;scene.add(sg);}let palaceOK=false;if(s.id==='ashford')try{ // Aafin Oyo: two thatched wings, painted friezes, carved-column porticos, a tiered crown tower and bronze horses
+    const A=KPof(s).arch,TH=A.thatch,RED=0xc8452f,IV=0xefe3c4,POST=0x5a3d26,SQ2=Math.SQRT2,hg=new THREE.ConeGeometry(1,1,4);hg.rotateY(Math.PI/4);
+    const phip=(cx,cz,y0,rw,rd,H,col,snow)=>{const m=new THREE.Mesh(hg,new THREE.MeshLambertMaterial({color:col,map:TEX.roof}));m.scale.set(rw/SQ2,H,rd/SQ2);m.position.set(cx,y0+H/2,cz);scene.add(m);
+      if(snow){const sn=new THREE.Mesh(hg,snowMat);sn.scale.set(rw/SQ2*.52*1.03,H*.52*1.03,rd/SQ2*.52*1.03);sn.position.set(cx,y0+H*.74,cz);sn.visible=false;scene.add(sn);snowCaps.push(sn);}};
+    const sideWin=(x,y,z,h,d)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.15,h,d),winMat);m.position.set(x,y,z);scene.add(m);};
+    const col=(x,z,h)=>{box(1,.35,1,A.floor,x,0,z);box(.7,h-.35,.7,POST,x,.35,z);box(.95,.2,.95,IV,x,h*.45,z);box(1.15,.4,1.15,RED,x,h-.4,z);}; // carved column
+    // the old keep: painted frieze and a deep thatched roof
+    box(22.4,.6,16.4,RED,X,17.2,Z-18);box(22.5,.2,16.5,IV,X,16.9,Z-18);
+    phip(X,Z-18,18,25.5,19.5,5.5,TH,1);
+    // crown tower: lantern hall rising out of the roof, with its own tiered thatch
+    box(12,9,8,A.wall,X,18,Z-18);box(12.3,.5,8.3,RED,X,25.2,Z-18);box(12.4,.16,8.4,IV,X,24.9,Z-18);
+    for(const wx of[-3.8,0,3.8]){pane(scene,1.4,2.4,X+wx,23,Z-13.9);pane(scene,1.4,2.4,X+wx,23,Z-22.1);}
+    for(const sx of[-1,1])for(const wz of[-2,2])sideWin(X+sx*6.1,23,Z-18+wz,2.4,1.4);
+    phip(X,Z-18,27,15,11,7,TH,1);
+    // central portico: carved columns under a thatched awning, the doorway left open
+    for(const sx of[-1,1]){box(8.6,.55,3.6,TH,X+sx*6.7,5.5,Z-8);for(const cx of[2.9,6.5,10])col(X+sx*cx,Z-6.5,5.5);}
+    // the two wings
+    for(const sx of[-1,1]){const wx=X+sx*21;
+      box(20,12,14,A.wall,wx,0,Z-18,true);
+      box(20.4,.5,14.4,RED,wx,10.4,Z-18);box(20.5,.18,14.5,IV,wx,10.1,Z-18);
+      phip(wx,Z-18,12,23.5,17.5,5.5,TH,1);
+      for(const ox of[-7,-2.5,2.5,7])pane(scene,1.3,2.2,wx+ox,8,Z-10.9);
+      for(const wz of[-3,3])sideWin(wx+sx*10.1,8,Z-18+wz,2.2,1.3);
+      for(const ox of[-5,5])box(2.2,4.2,.3,0x3a2a22,wx+ox,0,Z-10.9);
+      box(20,.5,3.4,TH,wx,5.6,Z-9.3);
+      for(const ox of[-9,-3,3,9])col(wx+ox,Z-7.9,5.6);}
+    // bronze horses guarding the approach (Oyo, land of horse-lords)
+    for(const sx of[-1,1]){const x=X+sx*15,z=Z-3,dir=-sx,B=0xb8873a;
+      box(5,1,2.6,A.floor,x,0,z,true);
+      for(const lx of[-1.2,1.2])for(const lz of[-.4,.4])box(.35,1.4,.35,B,x+lx,1,z+lz);
+      box(3.4,1.5,1.2,B,x,2.4,z);box(.9,1.8,.9,B,x+dir*1.8,3,z);box(1.4,.7,.7,B,x+dir*2.4,4.2,z);
+      box(.25,.45,.25,B,x+dir*2.2,4.9,z-.2);box(.25,.45,.25,B,x+dir*2.2,4.9,z+.2);box(.3,1.3,.3,0x3a2a1e,x-dir*1.8,2.4,z);}
+    palaceOK=true;
+  }catch(e){try{dbg('Palace: '+e.message);}catch(_){}}
+  if(!palaceOK){roof(22,9,KPof(s)?KPof(s).arch.thatch:s.color,X,18,Z-18);snowCap(scene,22,9,X,18,Z-18);}
   for(const wx of[-7,-3.5,3.5,7])for(const wy of[7,12.5])pane(scene,1.3,2,X+wx,wy,Z-9.9);
   for(const wx of[-10.5,10.5])pane(scene,1.2,2,X+wx,8,Z+33.6);
   for(const [lx,lz] of[[-5.5,32.5],[5.5,32.5],[-4,-8.5],[4,-8.5],[-25,-4],[25,-4],[-18,18],[18,18]]){
     const low=lz<30;if(low)box(.3,3,.3,0x3a3a3a,X+lx,0,Z+lz);lantern(scene,X+lx,low?3.5:4.5,Z+lz,6);}
   box(4,6,.3,0x3a2a22,X,0,Z-9.9);box(.4,.4,.4,0xf2cf82,X+1,2.5,Z-9.7);
-  box(.5,8,.5,0xdddddd,X,27,Z-18);
-  s.flag=box(4,2.6,.2,s.color,X+2.4,32,Z-18);
+  const FO=s.id==='ashford'?7:0; // Oyo's flag flies from the crown tower
+  box(.5,8,.5,0xdddddd,X,27+FO,Z-18);
+  s.flag=box(4,2.6,.2,s.color,X+2.4,32+FO,Z-18);
   // west side of the courtyard: open training space
   {const PLA=0xb9ab8c,OAK=0x4a3220,DRC=0x3a2a22,
     paneX=(x,y,z,w,h)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.15,h,w),winMat);m.position.set(x,y,z);scene.add(m);};
@@ -936,8 +971,65 @@ function bellTone(vol){
       const sn=new THREE.Mesh(hipGeo,snowMat);sn.scale.set(sx*.52*1.03,H*.52*1.03,sz*.52*1.03);sn.position.set(X+cx,y0+H*.74,Z+cz);sn.visible=false;scene.add(sn);snowCaps.push(sn);};
     const glow=(x,y,z,size)=>{const h=new THREE.Sprite(haloMat);h.scale.set(size,size,1);h.position.set(X+x,y,Z+z);scene.add(h);};
 
+    // ---- Oyo homes: earthen compound houses with a carved-post verandah, painted frieze, stepped storeys and layered thatch; round huts with a granary ----
+    function oyoHouse(cx,cz,o,fl,w,d,tall){
+      const odd=o&1,FW=odd?d:w,FD=odd?w:d;
+      if(!ok(cx,cz,FW/2+1.2,FD/2+1.2))return false;
+      const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add(odd?d2:w2,h,odd?w2:d2,c,cx+wx,y,cz+wz);};
+      const LW=(w2,h,d2,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);win(odd?d2:w2,h,odd?w2:d2,cx+wx,y,cz+wz);};
+      const wc=pick(WL),shut=pick(SH),band=pick([0xc8452f,0x2b2b2b,0x3d6b8c,0xd09030]),IV=0xefe3c4,CLAY=0x8a4a2a,TH=OA.thatch,fh=tall?4.2:3.7,base=.8,vd=2.4;
+      L(w+1,base,d+1,PLINTH,0,0,0);                                                      // raised earth plinth
+      let ww=w,dd=d,tW=w,tD=d;
+      for(let k=0;k<fl;k++){                                                             // each storey a little smaller than the one below
+        const y=base+k*fh,fz=dd/2+.1,wy=y+fh*.3;
+        L(ww,fh,dd,wc,0,y,0);
+        for(const sx of[-1,1])for(const sz of[-1,1])L(.9,fh+.3,.9,OA.wall,sx*ww/2,y,sz*dd/2);   // mud-brick corner buttresses
+        L(ww+.2,.55,dd+.2,band,0,y+fh-.8,0);L(ww+.3,.14,dd+.3,IV,0,y+fh-.24,0);          // painted frieze
+        for(const sx of[-1,1]){const wx2=sx*ww*.3;
+          LW(1.1,1.4,.25,wx2,wy,fz);L(1.7,.2,.4,IV,wx2,wy+1.45,fz+.08);L(1.7,.2,.4,TIM,wx2,wy-.25,fz+.1);
+          L(.3,1.4,.14,shut,wx2-.75,wy,fz+.05);L(.3,1.4,.14,shut,wx2+.75,wy,fz+.05);
+          LW(1.1,1.4,.25,sx*ww*.28,wy,-dd/2-.1);}
+        for(const sx of[-1,1])for(const lz of(dd>9?[-dd*.22,dd*.22]:[0]))LW(.25,1.4,1.1,sx*(ww/2+.1),wy,lz);
+        tW=ww;tD=dd;ww-=1.6;dd-=1.4;}
+      const y0=base+fl*fh,rw=tW+3.4,rd=tD+3.4,H=tall?7.5:pick([5,5.6,6.2]);
+      // doorway with ivory surround
+      L(1.8,2.7,.3,DARKW,0,base,d/2+.05);L(.35,3,.5,IV,-1.05,base,d/2+.12);L(.35,3,.5,IV,1.05,base,d/2+.12);L(2.7,.4,.5,IV,0,base+2.8,d/2+.12);L(1.3,.35,.5,band,0,base+3.25,d/2+.12);
+      // verandah: carved posts under a thatched awning
+      L(w*.92,.25,vd+.2,0xb48a5a,0,base-.25,d/2+vd/2);
+      for(const u of[-.42,-.14,.14,.42]){const x=u*w,z=d/2+vd-.2;L(.42,3.1,.42,TIM,x,base,z);L(.8,.28,.8,band,x,base+3.1,z);L(.58,.22,.58,IV,x,base+1.3,z);}
+      L(w*.98,.18,vd+.7,TIM,0,base+3.35,d/2+vd/2+.15);L(w*1.02,.45,vd+1.1,TH,0,base+3.53,d/2+vd/2+.3);
+      L(.9,.8,.9,CLAY,-w*.3,base,d/2+vd-.7);L(.5,.4,.5,CLAY,-w*.3,base+.8,d/2+vd-.7);    // water jar
+      L(2.2,.5,.7,TIM,w*.3,base,d/2+.6);                                                 // bench
+      if(tall)L(2.2,3.2,.12,s.color,0,base+fh+.4,(d-1.4)/2+.12);                         // kingdom banner on the upper storey
+      // layered thatch crown
+      L(rw-.2,.3,rd-.2,0x8a6a35,0,y0-.15,0);
+      hip(cx,cz,y0,rw,rd,H,TH,odd,1);hip(cx,cz,y0+H*.55,rw*.45,rd*.45,H*.5,TH,odd,0);
+      L(.5,.9,.5,CLAY,0,y0+H*1.0-.1,0);
+      if(tall){add(.25,4.5,.25,TIM,cx,y0+H*1.05-.6,cz);add(2.2,1.2,.12,s.color,cx+1.2,y0+H*1.05+2.4,cz);}
+      {const[lx2,lz2]=rot(o,0,d/2+vd-.2);lantern(scene,X+cx+lx2,3,Z+cz+lz2,3.6);}
+      colliders.push({x:X+cx,z:Z+cz,hw:FW/2+.6,hd:FD/2+.6});
+      return true;
+    }
+    function oyoHut(cx,cz,o){
+      const r=pick([3.3,3.6,3.9]);
+      if(!ok(cx,cz,r+1.6,r+1.6,true))return false;
+      const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add((o&1)?d2:w2,h,(o&1)?w2:d2,c,cx+wx,y,cz+wz);};
+      const wc=pick(WL),IV=0xefe3c4,CLAY=0x8a4a2a,TH=OA.thatch,band=pick([0xc8452f,0x2b2b2b,0x3d6b8c]),px=X+cx,pz=Z+cz,mat=c=>new THREE.MeshLambertMaterial({color:c});
+      const cyl=(rt,rb,h,c,y,x2,z2)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,18),mat(c));m.position.set(px+(x2||0),y+h/2,pz+(z2||0));scene.add(m);};
+      const cn=(rad,h,c,y,x2,z2,snow)=>{const m=new THREE.Mesh(new THREE.ConeGeometry(rad,h,18),mat(c));m.position.set(px+(x2||0),y+h/2,pz+(z2||0));scene.add(m);
+        if(snow){const sn=new THREE.Mesh(new THREE.ConeGeometry(rad*.52*1.03,h*.52*1.03,18),snowMat);sn.position.set(px+(x2||0),y+h*.74,pz+(z2||0));sn.visible=false;scene.add(sn);snowCaps.push(sn);}};
+      cyl(r+.5,r+.6,.6,PLINTH,0);cyl(r,r,3.1,wc,.6);cyl(r+.12,r+.12,.5,band,3.0);cyl(r+.14,r+.14,.14,IV,3.46);   // plinth, mud wall, painted frieze
+      L(1.5,2.4,.3,DARKW,0,.6,r);L(.3,2.7,.4,IV,-.95,.6,r+.05);L(.3,2.7,.4,IV,.95,.6,r+.05);L(2.2,.35,.45,IV,0,3.0,r+.05); // doorway
+      L(2.8,.3,1.7,TH,0,3.25,r+.8);for(const sx of[-1,1])L(.25,2.6,.25,TIM,sx*1.2,.6,r+1.5);                        // little porch
+      cn(r+1.3,4.6,TH,3.7,0,0,1);cn(r*.62,2.4,TH,3.7+4.6*.58,0,0,0);cyl(.25,.18,.8,CLAY,3.7+4.6*.58+2.3);         // layered conical thatch and a clay finial
+      {const[jx,jz]=rot(o,2.1,r+.9);cyl(.5,.45,.8,CLAY,.6,jx,jz);cyl(.28,.4,.4,CLAY,1.4,jx,jz);}                    // water jar
+      {const[gx,gz]=rot(o,-(r+2.6),-1);cyl(1.3,1.3,2,wc,0,gx,gz);cyl(1.4,1.4,.3,band,1.7,gx,gz);cn(1.9,2.2,TH,2,gx,gz,1);colliders.push({x:px+gx,z:pz+gz,hw:1.5,hd:1.5});} // granary
+      {const[lx2,lz2]=rot(o,-1.2,r+1.5);lantern(scene,px+lx2,2.9,pz+lz2,3);}
+      colliders.push({x:px,z:pz,hw:r+.6,hd:r+.6});return true;
+    }
     // ---- storey houses and tall guild houses (timber-framed, upper floors jutting out over the street) ----
     function house(cx,cz,o,fl,w,d,tall){
+      if(OY)return oyoHouse(cx,cz,o,fl,w,d,tall);
       const odd=o&1,FW=odd?d:w,FD=odd?w:d,jet=(fl>1&&!OY)?.9:0;
       if(!ok(cx,cz,FW/2+jet/2+1.2,FD/2+jet/2+1.2))return false;
       const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add(odd?d2:w2,h,odd?w2:d2,c,cx+wx,y,cz+wz);};
@@ -1074,6 +1166,7 @@ function bellTone(vol){
 
     // ---- small one-storey cottages scattered across the whole kingdom, out into the countryside ----
     function cottage(cx,cz,o){
+      if(OY)return oyoHut(cx,cz,o);
       const odd=o&1,w=pick([6,6.5,7]),d=pick([5,5.5,6]),FW=odd?d:w,FD=odd?w:d;
       if(!ok(cx,cz,FW/2+1.4,FD/2+1.4,true))return false;
       const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add(odd?d2:w2,h,odd?w2:d2,c,cx+wx,y,cz+wz);};
