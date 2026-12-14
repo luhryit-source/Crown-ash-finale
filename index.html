@@ -2862,11 +2862,11 @@ function buildYard(){
   const U=(kind,x,z,ry,o)=>{const u=makeUnit({tunic:col,trim:KINDS[kind]||0xf2c24e},X+x,Z+z);g.add(u.g);u.g.rotation.y=ry||0;return Object.assign(u,o);};
   const L=[];
   // sparring pairs
-  [[-23,0],[-17,-4],[-24,8]].forEach(([x,z],i)=>{for(const d of[-1,1])L.push(U('sword',x+d*1.1,z,-d*Math.PI/2,{job:'spar',x:X+x,d,o:i*.7+(d>0?.6:0)}));});
+  [[-23,0],[-17,-4],[-29.5,3],[-29.5,14],[-29.5,23]].forEach(([x,z],i)=>{for(const d of[-1,1])L.push(U('sword',x+d*1.1,z,-d*Math.PI/2,{job:'spar',x:X+x,d,o:i*.7+(d>0?.6:0)}));});
   for(const z of[17.5,25.5])L.push(U('sword',-21.2,z,-Math.PI/2,{job:'dummy',o:z}));
   [-20,-17,-14].forEach((x,i)=>{const a=B(.08,.08,1.1,0x3a2418,x,2,11);L.push(U('archer',x,10,0,{job:'bow',a,o:i*.5}));});
-  for(let i=0;i<6;i++)L.push(U('sword',-17+(i%2)*2.2,0,0,{job:'march',row:(i/2|0)*2.2}));
-  L.push(U('master',-20.5,-18,Math.PI/2,{job:'master'}));
+  for(let i=0;i<6;i++)L.push(U('sword',-35.5+(i%2)*2.2,0,0,{job:'march',row:(i/2|0)*2.2}));
+  L.push(U('master',-25.5,12,Math.PI/2,{job:'master'}));
   for(let i=0;i<3;i++)L.push(U('cavalry',-26,-16,0,{job:'ride',o:i*2.094}));
   yard={g,L,id:home.id};
 }
@@ -2881,10 +2881,10 @@ function trainTick(dt){
     else if(u.job==='dummy'){if(!rest){const c=(t%1.1)/1.1;arm=c<.6?-2.5*c/.6:-2.5+2.1*(c-.6)/.4;}}
     else if(u.job==='bow'){const c=t%3.2,a=u.a;arm=c<2.2?-1.55:-.4;
       a.visible=c>.6;const f=Math.max(0,Math.min(1,(c-2)/.35));a.position.z=Z+10.9+f*14.6;a.position.y=2.2+Math.sin(f*Math.PI)*.5;}
-    else if(u.job==='march'){const c=(yardT*2.2)%28,back=c>14,z=-24+(back?28-c:c)*.95+u.row;p.z=Z+z;u.g.rotation.y=back?Math.PI:0;walk=Math.sin(yardT*7)*.6;arm=-.5;}
-    else if(u.job==='master'){const k=Math.sin(yardT*.25);p.z=Z-14+k*9;u.g.rotation.y=Math.cos(yardT*.25)>0?0:Math.PI;walk=Math.sin(yardT*4)*.35;arm=yardT%8<1.5?-2.8:0;}
-    else{const a=yardT*(rest?.25:.75)+u.o;p.set(X-26+Math.cos(a)*7.5,Math.abs(Math.sin(a*11))*.18,Z-16+Math.sin(a)*8.5);
-      u.g.rotation.y=Math.atan2(-Math.sin(a)*7.5,Math.cos(a)*8.5);walk=Math.sin(a*11)*.7;arm=Math.abs(Math.cos(a))>.85?-1.4:-.3;}
+    else if(u.job==='march'){const c=(yardT*2.2)%28,back=c>14,z=1+(back?28-c:c)*1.45+u.row;p.z=Z+z;u.g.rotation.y=back?Math.PI:0;walk=Math.sin(yardT*7)*.6;arm=-.5;}
+    else if(u.job==='master'){const k=Math.sin(yardT*.25);p.z=Z+12+k*11;u.g.rotation.y=Math.cos(yardT*.25)>0?0:Math.PI;walk=Math.sin(yardT*4)*.35;arm=yardT%8<1.5?-2.8:0;}
+    else{const a=yardT*(rest?.25:.75)+u.o;p.set(X-25+Math.cos(a)*10,Math.abs(Math.sin(a*11))*.18,Z-15+Math.sin(a)*9.5);
+      u.g.rotation.y=Math.atan2(-Math.sin(a)*10,Math.cos(a)*9.5);walk=Math.sin(a*11)*.7;arm=Math.abs(Math.cos(a))>.85?-1.4:-.3;}
     u.aR.rotation.x=arm;u.lL.rotation.x=walk;u.lR.rotation.x=-walk;}
 }
 function tick(now){
