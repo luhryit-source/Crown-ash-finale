@@ -109,10 +109,10 @@ const KS=4;
 const RW=157.5*KS+47.5,ZM=20,ZB=97.5*KS+112;                  // highway ring half-width, middle road z, bottom road z
 const WORLD={x0:-(RW+82),x1:RW+82,z0:-(102.5*KS+195),z1:ZB+108};WORLD.w=WORLD.x1-WORLD.x0;WORLD.h=WORLD.z1-WORLD.z0;WORLD.zc=(WORLD.z0+WORLD.z1)/2;
 const PHONE=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches); // phones get lighter graphics to stay cool
-const CELL=160,CELLR=PHONE?320:430,CELLS=[];// scenery is built in chunks and only the chunks near the hero are drawn
+const CELL=160,CELLR=PHONE?270:430,CELLS=[];// scenery is built in chunks and only the chunks near the hero are drawn
 const renderer=new THREE.WebGLRenderer({antialias:!PHONE});
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0; // filmic highlights instead of hard clipping
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PHONE?1.25:2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,PHONE?1:2));
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(),SKY=0xe9b27a;
 scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(SKY,90,330);
@@ -2872,7 +2872,7 @@ function buildYard(){
 }
 function trainTick(dt){
   if(!home){if(yard)yard.g.visible=false;return;}
-  const near=!inside&&Math.hypot(hero.position.x-home.cx,hero.position.z-home.cz)<75;
+  const near=!inside&&Math.hypot(hero.position.x-home.cx,hero.position.z-home.cz)<(PHONE?52:75);
   if(!yard||yard.id!==home.id){if(!near)return;buildYard();}
   yard.g.visible=near;if(!near)return;
   yardT+=dt;const X=home.cx,Z=home.cz,rest=yardT%45>38; // a breather every 45 seconds
@@ -2920,9 +2920,10 @@ function tutTick(){
   if(done()){const last=tut===TUT.length-1,total=pay+(last?100:0);earn(total,'errand');sfx('hit',hero.position.x,hero.position.z);
     capMsg=last?'First quest complete! +'+total+' coin. Now follow the Royal Decree to rise in rank.':'Well done! +'+total+' coin.';capT=6;tutSet(tut+1);save();}
 }
+let touchedAt=0;for(const e of['pointerdown','pointermove'])addEventListener(e,()=>{touchedAt=performance.now();},{capture:true,passive:true});
 function tick(now){
   requestAnimationFrame(tick);
-  if(PHONE&&now-last<31)return; // 30 frames a second on phones
+  if(PHONE&&now-last<(joy.x||joy.y||carOn||now-touchedAt<4000?31:48))return; // phones: 30 frames a second in use, 20 when idle
   const dt=Math.min((now-last)/1000,0.05);last=now;
   if(home&&!cardOpen){
     let ix=joy.x+((keys.d||keys.arrowright)?1:0)-((keys.a||keys.arrowleft)?1:0);
