@@ -287,7 +287,7 @@ function realismTick(dt){
     sun.position.copy(hp).addScaledVector(_V,130);sun.target.position.copy(hp);sun.target.updateMatrixWorld();
     sun.castShadow=RR.shadows&&!PHONE&&!inside;
     const out=!inside&&scene.fog.far>200,cp=cam.position;
-    RR.dome.visible=out;RR.dome.position.copy(cp);if(RR.hillMat){RR.hillMat.color.copy(ground.material.color).multiplyScalar(.9);RR.outerMat.color.copy(ground.material.color);}
+    RR.dome.visible=out;RR.dome.position.copy(cp);if(RR.hillMat){const kq=kpAt(cp.x,cp.z),gc=kq?_zen.clone().setHex(KPof(kq).biome.grass):ground.material.color;RR.hillMat.color.copy(gc).multiplyScalar(.9);RR.outerMat.color.copy(gc);}
     if(out){
       RR.u.bot.value.copy(scene.background);
       _zen.copy(scene.background).lerp(ZEN_DAY,.55*(1-night)).lerp(ZEN_NIGHT,.62*night);RR.u.top.value.copy(_zen);
@@ -346,7 +346,9 @@ const KP={ashford:{blurb:'Oyo: horse-lords of the savanna. Cavalry cost a quarte
   arch:{wall:0xb5774b,thatch:0xcfa84e,floor:0xd3b47c,homes:[0xb87a4e,0xa96b43,0xc28c5e,0xaf7248]},
   perks:{cavCost:.75,cavHp:1.35,farm:1.25,trade:1.5}}};
 const KPof=s=>(s&&KP[s.id])||null,kpPerk=(s,k)=>{const p=KPof(s);return p&&p.perks[k]||1;};
-const kpAt=(x,z)=>{let b=null,d=1e9;for(const q of SEATS){const e=Math.hypot(x-q.cx,z-q.cz);if(e<d){d=e;b=q;}}return KPof(b)?b:null;};
+// same rectangles as the border walls (see BORDERS), so a kingdom's land stops exactly at its walls
+let KPZ=null;const kpCell=(x,z)=>{if(KPZ===null){const av=n=>{const a=SEATS.filter(q=>(q.cz<0)===n);return a.reduce((t,q)=>t+q.cz,0)/a.length;};KPZ=(av(true)+av(false))/2;}return(z<KPZ?0:3)+(x<-290?0:x<290?1:2);};
+const kpAt=(x,z)=>{const c=kpCell(x,z);return SEATS.find(q=>KPof(q)&&kpCell(q.cx,q.cz)===c)||null;};
 function label(text,x,y,z,k){k=k||1;
   const c=document.createElement('canvas');c.width=256;c.height=48;const g=c.getContext('2d');
   g.fillStyle='rgba(34,28,26,.75)';g.fillRect(0,0,256,48);g.fillStyle='#f6e9cf';g.font='24px Georgia';g.textAlign='center';g.fillText(text,128,32);
@@ -471,7 +473,7 @@ for(const s of SEATS){const P=KPof(s);if(!P)continue;
   const X=s.cx,Z=s.cz,B=P.biome,A=P.arch,TIM=0x5a3d26;let r2=Math.abs(Math.floor(s.cx))*7+11;const R=()=>(r2=(r2*16807)%2147483647)/2147483647;
   const bx=(w,h,d,c,x,y,z,sol)=>box(w,h,d,c,X+x,y,Z+z,sol),ct=new THREE.Color(),c2=new THREE.Color(),o=new THREE.Object3D();
   const inCell=(x,z,m,e)=>kpAt(x,z)===s&&Math.hypot(x-X,z-Z)>=e&&!nearRoad(x,z,m);
-  {const tl=[];for(let x=WORLD.x0+4;x<WORLD.x1;x+=8)for(let z=WORLD.z0+4;z<WORLD.z1;z+=8)if(kpAt(x,z)===s&&!nearRoad(x,z,9))tl.push([x,z]); // dry gold grass in slow swells
+  {const tl=[];for(let x=WORLD.x0+4;x<WORLD.x1;x+=8)for(let z=WORLD.z0+4;z<WORLD.z1;z+=8)if(kpAt(x,z)===s&&!nearRiver(x,z,4))tl.push([x,z]); // dry gold grass in slow swells
    const m=new THREE.InstancedMesh(new THREE.BoxGeometry(8.1,.06,8.1),new THREE.MeshLambertMaterial({color:0xffffff}),tl.length);
    tl.forEach(([x,z],i)=>{const k=Math.sin(x/70)*Math.cos(z/90)*.5+.5;o.position.set(x,.03,z);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,ct.setHex(B.grass).lerp(c2.setHex(B.alt),Math.min(1,k*.7+hash2(i,1,3)*.25)));});
    m.receiveShadow=true;m.frustumCulled=false;scene.add(m);}
