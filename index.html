@@ -1700,8 +1700,8 @@ function update(dt){
 }
 // ---- kingdom building ----
 const COST={sword:12,archer:15,cavalry:24,tree:4,garden:6,lamp:5,banner:8,fountain:20,statue:30,cottage:18,inn:35,stall:28,farm:22,barracks:50,rug:10,chest:16,shelf:18,candles:8,bed:30,trophy:25,prison:60};
-const NAMES={sword:'3 Swords',archer:'3 Archers',cavalry:'3 Cavalry',tree:'Tree',garden:'Flower Garden',lamp:'Lamp Post',banner:'Banner',fountain:'Fountain',statue:'Statue',cottage:'Cottage',inn:'Inn',stall:'Market',farm:'Farm',barracks:'Barracks',rug:'Rug',chest:'Treasure Chest',shelf:'Bookshelf',candles:'Candelabra',bed:'Bed',trophy:'Trophy',prison:'Prison'};
-const SOLID={farm:6,cottage:4.5,inn:6,stall:3.5,barracks:6.5,fountain:3,statue:1.5,bed:2.6,shelf:2,chest:1.4,trophy:1,prison:5.5};
+const NAMES={sword:'3 Swords',archer:'3 Archers',cavalry:'3 Cavalry',tree:'Tree',garden:'Flower Garden',lamp:'Lamp Post',banner:'Banner',fountain:'Fountain',statue:'Statue',cottage:'Cottage',inn:'Inn',stall:'Market',farm:'Farm',barracks:'Barracks',rug:'Rug',chest:'Treasure Chest',shelf:'Bookshelf',candles:'Candelabra',bed:'Bed',trophy:'Trophy',prison:'Prison compound'};
+const SOLID={farm:6,cottage:4.5,inn:6,stall:3.5,barracks:6.5,fountain:3,statue:1.5,bed:2.6,shelf:2,chest:1.4,trophy:1,prison:14};
 const TRIM={sword:0xcfcfcf,archer:0x67b97a,cavalry:0x4ea8de};
 const LAND=85;
 let coin=80,decor=[],tool=null,carried=null,placeRot=0,incT=0,troopT=0;
@@ -1780,18 +1780,39 @@ function model(t){
     for(const x of[-.75,.75])mk(g,1.3,.4,1,0xf6f0e0,x,1.35,-1.8);
     for(const x of[-1.7,1.7])for(const z of[-2.6,2.6]){const h=z<0?2.6:1.5;cyl(g,.18,.22,h,0x4a3220,x,0,z);const k=new THREE.Mesh(new THREE.SphereGeometry(.26,12,10),new THREE.MeshLambertMaterial({color:0x4a3220}));k.position.set(x,h+.15,z);g.add(k);}
     mk(g,3.2,1.5,.3,0x6b4a2e,0,.9,-2.6);break;}
-  case'prison':{const DK=0x2f2f33,OAK=0x4a3220,ST=0x6a645f;
-    mk(g,10,5,8,ST,0,0,0);mk(g,10.8,.6,8.8,0x3a3a42,0,5,0);                          // squat stone gaol, same as the castle's
-    for(let x=-4.6;x<=4.7;x+=2.3)for(const e of[-1,1])mk(g,1.2,.9,1.2,ST,x,5.6,e*4.1); // battlements
-    for(let z=-1.9;z<=2;z+=1.9)for(const e of[-1,1])mk(g,1.2,.9,1.2,ST,e*4.9,5.6,z);
-    for(const k of[-2.8,2.8]){pane(g,1.5,1.5,k,2.3,4.1);for(const j of[-.5,0,.5])mk(g,.12,1.5,.12,DK,k+j,1.55,4.25);mk(g,1.6,.12,.12,DK,k,2.2,4.25);} // barred cells
-    mk(g,2,3,.35,0x3a2a22,0,0,4.1);mk(g,2.1,.2,.45,DK,0,.7,4.1);mk(g,2.1,.2,.45,DK,0,2.2,4.1);pane(g,.5,.7,0,2.4,4.3); // iron-banded door with a grille
-    mk(g,2.6,.3,1,0x8d8782,0,0,4.7);                                                 // step
-    for(const e of[-1,1]){mk(g,.3,3,.3,0x3a3a3a,e*2.2,0,5);lantern(g,e*2.2,3.5,5,5);}
-    for(const a of[-1,1])for(const b of[-1,1])mk(g,.6,5,.6,0x7d7772,a*5,0,b*4);       // corner buttresses
-    {const cv=document.createElement('canvas');cv.width=256;cv.height=64;const c=cv.getContext('2d');c.fillStyle='#2a2522';c.fillRect(0,0,256,64);c.strokeStyle='#8a8f99';c.lineWidth=4;c.strokeRect(3,3,250,58);c.fillStyle='#d9d2c3';c.font='bold 34px Georgia';c.textAlign='center';c.fillText('PRISON',128,44);
-      const sg=new THREE.Mesh(new THREE.PlaneGeometry(4,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));sg.position.set(0,4.1,4.32);g.add(sg);}
-    mk(g,.3,2.2,.3,OAK,-7.5,0,6.5);mk(g,.3,2.2,.3,OAK,-5.3,0,6.5);mk(g,2.5,.35,.3,OAK,-6.4,1.5,6.5);mk(g,2.5,.35,.3,OAK,-6.4,1,6.5); // pillory
+  case'prison':{const DK=0x2f2f33,OAK=0x4a3220,ST=0x6a645f,CAP=0x3a3a42,GR=0x7d7772,RF=0x5a3a28;
+    // a walled compound: cell block, guardhouse and warden's lodge round a yard. The gate faces +z.
+    const sign=(p,txt,x,y,z)=>{const cv=document.createElement('canvas');cv.width=256;cv.height=64;const c=cv.getContext('2d');c.fillStyle='#2a2522';c.fillRect(0,0,256,64);c.strokeStyle='#8a8f99';c.lineWidth=4;c.strokeRect(3,3,250,58);c.fillStyle='#d9d2c3';c.font='bold 34px Georgia';c.textAlign='center';c.fillText(txt,128,44);
+      const sg=new THREE.Mesh(new THREE.PlaneGeometry(4,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));sg.position.set(x,y,z);p.add(sg);};
+    mk(g,26,.06,22.4,0x8f8266,0,.05,0);                                              // packed-earth yard
+    const wall=(w,d,x,z)=>{mk(g,w,3,d,ST,x,0,z);mk(g,w+.4,.35,d+.4,CAP,x,3,z);};     // perimeter wall with a gate gap in front
+    wall(28.8,.9,0,-12);wall(.9,24.9,-14,0);wall(.9,24.9,14,0);wall(11.5,.9,-8.25,12);wall(11.5,.9,8.25,12);
+    for(let x=-13;x<=13;x+=2.6)mk(g,1.1,.8,1.1,ST,x,3.35,-12);                        // battlements
+    for(let z=-9.5;z<=9.5;z+=2.6)for(const e of[-1,1])mk(g,1.1,.8,1.1,ST,e*14,3.35,z);
+    for(const e of[-1,1])for(let x=3.6;x<=12.6;x+=2.6)mk(g,1.1,.8,1.1,ST,e*x,3.35,12);
+    for(const a of[-1,1])for(const b of[-1,1]){mk(g,3.2,5.4,3.2,GR,a*14,0,b*12);mk(g,3.8,.5,3.8,CAP,a*14,5.4,b*12);} // corner towers
+    for(const e of[-1,1]){mk(g,1.4,5.2,1.4,GR,e*2.9,0,12);mk(g,.25,2.8,2.3,DK,e*2.35,0,10.9);lantern(g,e*2.9,5.7,12,5);} // gate posts, leaves swung open
+    mk(g,7.2,.9,1.3,CAP,0,3.9,12);sign(g,'PRISON',0,4.35,12.67);                       // gate lintel and sign
+    // 1. cell block at the back
+    const cb=new THREE.Group();cb.position.set(0,0,-6);g.add(cb);
+    mk(cb,10,5,8,ST,0,0,0);mk(cb,10.8,.6,8.8,CAP,0,5,0);
+    for(let x=-4.6;x<=4.7;x+=2.3)for(const e of[-1,1])mk(cb,1.2,.9,1.2,ST,x,5.6,e*4.1);
+    for(let z=-1.9;z<=2;z+=1.9)for(const e of[-1,1])mk(cb,1.2,.9,1.2,ST,e*4.9,5.6,z);
+    for(const k of[-2.8,2.8]){pane(cb,1.5,1.5,k,2.3,4.1);for(const j of[-.5,0,.5])mk(cb,.12,1.5,.12,DK,k+j,1.55,4.25);mk(cb,1.6,.12,.12,DK,k,2.2,4.25);} // barred cells
+    mk(cb,2,3,.35,0x3a2a22,0,0,4.1);mk(cb,2.1,.2,.45,DK,0,.7,4.1);mk(cb,2.1,.2,.45,DK,0,2.2,4.1);pane(cb,.5,.7,0,2.4,4.3); // iron-banded door
+    mk(cb,2.6,.3,1,0x8d8782,0,0,4.7);
+    for(const e of[-1,1]){mk(cb,.3,3,.3,0x3a3a3a,e*2.2,0,5);lantern(cb,e*2.2,3.5,5,5);}
+    for(const a of[-1,1])for(const b of[-1,1])mk(cb,.6,5,.6,0x7d7772,a*5,0,b*4);
+    sign(cb,'CELLS',0,4.1,4.32);
+    // 2. guardhouse beside the gate
+    const gh=new THREE.Group();gh.position.set(9,0,7.5);g.add(gh);
+    mk(gh,6,3.6,5,0x8a7f70,0,0,0);mk(gh,6.8,.5,5.8,RF,0,3.6,0);mk(gh,5,.5,4.2,RF,0,4.1,0);mk(gh,3.2,.5,2.6,RF,0,4.6,0);
+    mk(gh,.3,2.3,1.4,0x3a2a22,-3.05,0,0);pane(gh,1.2,1.1,1,2,2.55);pane(gh,1.2,1.1,-1,2,2.55);lantern(gh,-3.5,2.8,1.6,4);
+    // 3. warden's lodge across the yard
+    const wl=new THREE.Group();wl.position.set(-9,0,6.5);g.add(wl);
+    mk(wl,7,3.8,5,0x7a6a58,0,0,0);mk(wl,7.8,.5,5.8,RF,0,3.8,0);mk(wl,5.8,.5,4.4,RF,0,4.3,0);mk(wl,3.6,.5,3,RF,0,4.8,0);
+    mk(wl,1,2.8,1,ST,2,3.8,-1);mk(wl,.3,2.3,1.4,0x3a2a22,3.55,0,0);pane(wl,1.3,1.1,-1.8,2,2.55);pane(wl,1.3,1.1,0,2,2.55);
+    mk(g,.3,2.2,.3,OAK,-7.5,0,1.5);mk(g,.3,2.2,.3,OAK,-5.3,0,1.5);mk(g,2.5,.35,.3,OAK,-6.4,1.5,1.5);mk(g,2.5,.35,.3,OAK,-6.4,1,1.5); // pillory in the yard
     break;}
   case'trophy':{cyl(g,.8,1,1.2,0x6a645f,0,0,0);cyl(g,.45,.55,.2,0xf2cf82,0,1.2,0);cyl(g,.12,.18,.7,0xf2cf82,0,1.4,0);cyl(g,.75,.25,1,0xf2cf82,0,2.1,0);
     for(const x of[-.75,.75]){const r=new THREE.Mesh(new THREE.TorusGeometry(.3,.07,8,16),new THREE.MeshLambertMaterial({color:0xf2cf82}));r.position.set(x,2.7,0);g.add(r);}break;}
@@ -1800,26 +1821,31 @@ function model(t){
   return g;
 }
 let hidSeq=0;
+const PR_COLS=[[0,-12,14.4,.45],[-14,0,.45,12.45],[14,0,.45,12.45],[-8.25,12,5.75,.45],[8.25,12,5.75,.45],[0,-6,5.3,4.3],[9,7.5,3.1,2.6],[-9,6.5,3.6,2.6],[-14,-12,1.7,1.7],[14,-12,1.7,1.7],[-14,12,1.7,1.7],[14,12,1.7,1.7]]; // prison compound: walls with a gate gap, three buildings, four towers
+function prisonCols(d){if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}
+  const r=d.rot||0,cs=Math.round(Math.cos(r)),sn=Math.round(Math.sin(r));
+  d.cols=PR_COLS.map(([lx,lz,hw,hd])=>({x:d.x+lx*cs+lz*sn,z:d.z-lx*sn+lz*cs,hw:sn?hd:hw,hd:sn?hw:hd}));for(const c of d.cols)colliders.push(c);}
 function addDecor(t,x,z,hid,rot){
+  if(t==='prison')rot=Math.round((rot||0)/(Math.PI/2))*(Math.PI/2); // the compound turns in quarter turns so its walls stay square
   if(t==='farm')for(const c of RDR)if(Math.abs(x-c.x)<c.hw+6.5&&Math.abs(z-c.z)<c.hd+6.5){if(c.hw<c.hd)x=c.x+(x<c.x?-1:1)*(c.hw+7);else z=c.z+(z<c.z?-1:1)*(c.hd+7);}
   const g=model(t);g.position.set(x,0,z);g.rotation.y=rot||0;scene.add(g);const d={type:t,x,z,g,rot:rot||0};
   if(t==='cottage'||t==='inn'){d.hid=hid||++hidSeq;if(d.hid>hidSeq)hidSeq=d.hid;}
-  if(SOLID[t]){d.col={x,z,hw:SOLID[t],hd:SOLID[t]};colliders.push(d.col);}
+  if(t==='prison')prisonCols(d);else if(SOLID[t]){d.col={x,z,hw:SOLID[t],hd:SOLID[t]};colliders.push(d.col);}
   g.traverse(m=>{if(snowCaps.includes(m))m.visible=seasonNow===3;});
   decor.push(d);return d;
 }
-function removeDecor(d){scene.remove(d.g);for(let i=snowCaps.length-1;i>=0;i--)if(snowCaps[i].parent===d.g)snowCaps.splice(i,1);decor=decor.filter(e=>e!==d);if(d.col)colliders.splice(colliders.indexOf(d.col),1);}
-function spot(){const h=hero.rotation.y,k=inside?4:7;return{x:Math.round((hero.position.x+Math.sin(h)*k)/2)*2,z:Math.round((hero.position.z+Math.cos(h)*k)/2)*2};}
+function removeDecor(d){scene.remove(d.g);for(let i=snowCaps.length-1;i>=0;i--)if(snowCaps[i].parent===d.g)snowCaps.splice(i,1);decor=decor.filter(e=>e!==d);if(d.col)colliders.splice(colliders.indexOf(d.col),1);if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}}
+function spot(){const h=hero.rotation.y,k=inside?4:(((carried||tool)==='prison')?19:7);return{x:Math.round((hero.position.x+Math.sin(h)*k)/2)*2,z:Math.round((hero.position.z+Math.cos(h)*k)/2)*2};}
 function validSpot(p,t){
   if(!home)return false;if(INDOOR[t])return room!==WARD&&room!==SUMMIT&&inside&&keep===home&&!visitFrom&&Math.abs(p.x-RX())<(room>=10?HS_X-1.8:13)&&Math.abs(p.z-IZ)<(room>=10?HS_Z-1.8:10.5)&&!colliders.some(c=>Math.abs(p.x-c.x)<c.hw+1.6&&Math.abs(p.z-c.z)<c.hd+1.6)&&!decor.some(d=>Math.hypot(d.x-p.x,d.z-p.z)<2.6);const r=Math.hypot(p.x-home.cx,p.z-home.cz);
-  const big=t==='prison';if(r>(big?110:LAND))return false;
-  const m=t==='farm'?6.5:3;if(RDR.some(c=>Math.abs(p.x-c.x)<c.hw+m&&Math.abs(p.z-c.z)<c.hd+m))return false;
-  for(const c of colliders)if(Math.abs(p.x-c.x)<c.hw+(big?2.5:5)&&Math.abs(p.z-c.z)<c.hd+(big?2.5:5))return false;
-  for(const c of reserved)if(Math.abs(p.x-c.x)<c.hw+(big?1:4)&&Math.abs(p.z-c.z)<c.hd+(big?1:4))return false;
-  for(const d of decor)if(Math.hypot(d.x-p.x,d.z-p.z)<((t==='farm'||d.type==='farm')?8:(SOLID[t]||SOLID[d.type]?7:3.5)))return false;
+  const big=t==='prison';if(p.x<WORLD.x0+4||p.x>WORLD.x0+WORLD.w-4||p.z<WORLD.z0+4||p.z>WORLD.z0+WORLD.h-4)return false; // build anywhere in the kingdom: only the world edge limits you
+  const m=t==='farm'?6.5:big?15:3;if(RDR.some(c=>Math.abs(p.x-c.x)<c.hw+m&&Math.abs(p.z-c.z)<c.hd+m))return false;
+  for(const c of colliders)if(Math.abs(p.x-c.x)<c.hw+(big?15:5)&&Math.abs(p.z-c.z)<c.hd+(big?15:5))return false;
+  for(const c of reserved)if(Math.abs(p.x-c.x)<c.hw+(big?15:4)&&Math.abs(p.z-c.z)<c.hd+(big?15:4))return false;
+  for(const d of decor)if(Math.hypot(d.x-p.x,d.z-p.z)<((t==='prison'&&d.type==='prison')?30:(t==='prison'||d.type==='prison')?19:(t==='farm'||d.type==='farm')?8:(SOLID[t]||SOLID[d.type]?7:3.5)))return false;
   return true;
 }
-function nearDecor(){let b=null,bd=10;for(const d of decor){const k=Math.hypot(d.x-hero.position.x,d.z-hero.position.z);if(k<bd){bd=k;b=d;}}return b;}
+function nearDecor(){let b=null,bd=10;for(const d of decor){const k=Math.hypot(d.x-hero.position.x,d.z-hero.position.z)-(d.type==='prison'?8:0);if(k<bd){bd=k;b=d;}}return b;}
 function save(){try{localStorage.setItem('crown-ash-3d',JSON.stringify({who:uid,needs,won,home:home&&home.id,coin,extra:army.length-12,eco,char:player,kinds:army.map(u=>u.kind),captured:SEATS.filter(s=>s.captured).map(s=>s.id),decor:decor.map(d=>({t:d.type,x:d.x,z:d.z,h:d.hid,r:d.rot||0})),car:carSave(),r:rankTag(),horse:ownHorse?1:0,bag,pc}));}catch(e){}}
 function rankTag(){try{return isKing()?'k':'c';}catch(e){return 'k';}}
 setInterval(save,5000);
@@ -1853,8 +1879,8 @@ function warTarget(){if(!isKing())return null;let b=null,bd=75;for(const s of SE
 function declareWar(s){news('war',s.id);dsSetWar(s);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
 const FOE_NEAR=11;
 function prisonPos(){const d=decor.find(e=>e.type==='prison');if(d)return d;const g=home&&home.gaol;return g?{x:g.fx-3,z:g.pz,gaol:true}:null;} // the Shop prison if built, else the castle's own gaol
-function pSpot(pr,k){if(pr.gaol)return[pr.x-Math.floor(k/3)*2.2,pr.z+(k%3-1)*2.2];const r=pr.rot||0,sn=Math.sin(r),cs=Math.cos(r),lx=(k%3-1)*2.2,lz=6.4+Math.floor(k/3)*2.2;return[pr.x+lx*cs+lz*sn,pr.z-lx*sn+lz*cs];}
-const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=prisonPos();if(!pr)return null;const r=pr.gaol?0:(pr.rot||0),ox=pr.gaol?0:Math.sin(r)*3,oz=pr.gaol?0:Math.cos(r)*3;return Math.hypot(pr.x+ox-hero.position.x,pr.z+oz-hero.position.z)<(pr.gaol?9:13)?pr:null;};
+function pSpot(pr,k){if(pr.gaol)return[pr.x-Math.floor(k/3)*2.2,pr.z+(k%3-1)*2.2];const r=pr.rot||0,sn=Math.sin(r),cs=Math.cos(r),lx=(k%3-1)*2.2,lz=2+Math.floor(k/3)*2.2;return[pr.x+lx*cs+lz*sn,pr.z-lx*sn+lz*cs];}
+const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=prisonPos();if(!pr)return null;const r=pr.gaol?0:(pr.rot||0),ox=pr.gaol?0:Math.sin(r)*3,oz=pr.gaol?0:Math.cos(r)*3;return Math.hypot(pr.x+ox-hero.position.x,pr.z+oz-hero.position.z)<(pr.gaol?9:16)?pr:null;};
 const foeNear=()=>active.some(u=>Math.hypot(u.g.position.x-hero.position.x,u.g.position.z-hero.position.z)<FOE_NEAR);
 function actState(){
   if(inside&&room===SUMMIT&&!nearExit()&&sumAtTable())return['Open the council',false];
@@ -2199,8 +2225,9 @@ const rotBtn=document.createElement('button');rotBtn.id='rotfab';rotBtn.textCont
 rotBtn.style.cssText='position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 112px);z-index:4;padding:10px 14px;border-radius:12px;border:2px solid #f2cf82;background:rgba(58,48,44,.92);color:#f6e9cf;font:14px Georgia,serif;display:none';document.body.appendChild(rotBtn);
 const ROT_STEP=Math.PI/12;
 function rotateNow(){
-  if(carried||(tool&&tool!=='move'&&tool!=='remove')){placeRot=(placeRot+ROT_STEP)%(Math.PI*2);return;}
-  const d=nearDecor();if(!d)return;d.rot=((d.rot||0)+ROT_STEP)%(Math.PI*2);d.g.rotation.y=d.rot;
+  if(carried||(tool&&tool!=='move'&&tool!=='remove')){placeRot=(placeRot+(((carried||tool)==='prison')?Math.PI/2:ROT_STEP))%(Math.PI*2);return;}
+  const d=nearDecor();if(!d)return;d.rot=((d.rot||0)+(d.type==='prison'?Math.PI/2:ROT_STEP))%(Math.PI*2);d.g.rotation.y=d.rot;
+  if(d.type==='prison')prisonCols(d);
   if(d.type==='prison')plPris.forEach((p,k)=>{const q=pSpot(d,k);p.u.g.position.set(q[0],0,q[1]);});
   save();}
 rotBtn.addEventListener('click',e=>{e.stopPropagation();rotateNow();});
