@@ -837,18 +837,20 @@ function animalSound(kind,x,z){
 })();
 // ---- Outer districts: watchtowers, a bell tower, tall guild houses and storey houses stand in the open country BESIDE and BEHIND each castle (never in front of the gate) ----
 (function buildOuterKingdom(){try{
-  const WALL=[0xd9c6a0,0xcdb88f,0xe2d3b0,0xc9b38a],SHUT=[0x6a8a4a,0x9a4a3a,0x4a6a8a,0x8a6a45],TIM=0x5a3d26,PLINTH=0x8d8782,DARKW=0x3a2a22,SQ=Math.SQRT2;
+  const WALL=[0xd9c6a0,0xcdb88f,0xe2d3b0,0xc9b38a],SHUT=[0x6a8a4a,0x9a4a3a,0x4a6a8a,0x8a6a45],TIM=0x5a3d26,PLINTH0=0x8d8782,DARKW=0x3a2a22,SQ=Math.SQRT2;
   const hipGeo=(()=>{const g=new THREE.ConeGeometry(1,1,4);g.rotateY(Math.PI/4);return g;})();
   const rot=(o,lx,lz)=>o===0?[lx,lz]:o===1?[lz,-lx]:o===2?[-lx,-lz]:[-lz,lx];
   SEATS.forEach((s,si)=>{
     let rs=si*7919+31;const rr=()=>(rs=(rs*16807)%2147483647)/2147483647,pick=a=>a[Math.floor(rr()*a.length)];
     const X=s.cx,Z=s.cz,B=[],W=[],S=[],placed=[],sc=new THREE.Color(s.color);
-    const stoneC=new THREE.Color(0x8d8782).lerp(sc,.25).getHex(),roofBase=new THREE.Color(0x7a3b24).lerp(sc,.35);
-    const stoneMat=new THREE.MeshLambertMaterial({color:stoneC,map:TEX.stone}),woodMat=new THREE.MeshLambertMaterial({color:0x6b4a2e,map:TEX.grain});
+    const OY=KPof(s),OA=OY&&OY.arch,PLINTH=OY?0xa27248:PLINTH0,WL=OY?OA.homes:WALL,SH=OY?[0x5a3d26,0x7a4a2a,0x3f2a1a]:SHUT; // kingdoms with an identity (Oyo) build their outer districts in their own materials
+    const stoneC=OY?OA.wall:new THREE.Color(0x8d8782).lerp(sc,.25).getHex(),roofBase=OY?new THREE.Color(OA.thatch):new THREE.Color(0x7a3b24).lerp(sc,.35);
+    const stoneMat=new THREE.MeshLambertMaterial(OY?{color:stoneC}:{color:stoneC,map:TEX.stone}),woodMat=new THREE.MeshLambertMaterial({color:0x6b4a2e,map:TEX.grain});
     const add=(w,h,d,c,x,y,z)=>B.push([w,h,d,c,X+x,y+h/2,Z+z]);
     const win=(w,h,d,x,y,z)=>W.push([w,h,d,0,X+x,y+h/2,Z+z]);
     // is this spot inside the kingdom, beside/behind the castle, clear of roads, river, walls and other buildings?
     const ok=(x,z,hw,hd,wide)=>{
+      if(OY&&Math.abs(x+72)<hw+17&&Math.abs(z-6)<hd+13)return false;    // Oyo horse paddock
       if(Math.hypot(x,z)+Math.max(hw,hd)>(wide?140:94))return false;    // stay on the kingdom's own land
       if(wide){if(z+hd>0&&z-hd<125&&Math.abs(x)-hw<75)return false;}   // keep the gate, village road and farms clear
       else if(z+hd>22&&Math.abs(x)-hw<70)return false;                  // never in front of the gate / village
@@ -863,18 +865,18 @@ function animalSound(kind,x,z){
         if(reserved.some(c=>Math.abs(wx-c.x)<hw+c.hw+1&&Math.abs(wz-c.z)<hd+c.hd+1))return false;}
       placed.push({x,z,hw,hd,c:!!wide});return true;};
     const hip=(cx,cz,y0,rw,rd,H,color,odd,snow)=>{ // pyramid roof over a rectangle (world footprint swapped when the house is turned)
-      const sx=(odd?rd:rw)/SQ,sz=(odd?rw:rd)/SQ,m=new THREE.Mesh(hipGeo,new THREE.MeshLambertMaterial({color,map:TEX.roof}));
+      const sx=(odd?rd:rw)/SQ,sz=(odd?rw:rd)/SQ,m=new THREE.Mesh(hipGeo,new THREE.MeshLambertMaterial({color,map:OY?null:TEX.roof}));
       m.scale.set(sx,H,sz);m.position.set(X+cx,y0+H/2,Z+cz);scene.add(m);
       const sn=new THREE.Mesh(hipGeo,snowMat);sn.scale.set(sx*.52*1.03,H*.52*1.03,sz*.52*1.03);sn.position.set(X+cx,y0+H*.74,Z+cz);sn.visible=false;scene.add(sn);snowCaps.push(sn);};
     const glow=(x,y,z,size)=>{const h=new THREE.Sprite(haloMat);h.scale.set(size,size,1);h.position.set(X+x,y,Z+z);scene.add(h);};
 
     // ---- storey houses and tall guild houses (timber-framed, upper floors jutting out over the street) ----
     function house(cx,cz,o,fl,w,d,tall){
-      const odd=o&1,FW=odd?d:w,FD=odd?w:d,jet=fl>1?.9:0;
+      const odd=o&1,FW=odd?d:w,FD=odd?w:d,jet=(fl>1&&!OY)?.9:0;
       if(!ok(cx,cz,FW/2+jet/2+1.2,FD/2+jet/2+1.2))return false;
       const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add(odd?d2:w2,h,odd?w2:d2,c,cx+wx,y,cz+wz);};
       const LW=(w2,h,d2,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);win(odd?d2:w2,h,odd?w2:d2,cx+wx,y,cz+wz);};
-      const wc=pick(WALL),shut=pick(SHUT),fh=tall?4.2:3.6,base=.9,stn=new THREE.Color(0xa59f94).lerp(sc,.12).getHex();
+      const wc=pick(WL),shut=pick(SH),fh=tall?4.2:3.6,base=.9,stn=OY?OA.wall:new THREE.Color(0xa59f94).lerp(sc,.12).getHex();
       L(w+.6,base,d+.6,PLINTH,0,0,0);
       for(let k=0;k<fl;k++){
         const y=base+k*fh,ww=w+(k?jet:0),dd=d+(k?jet:0),col=(tall&&k<2)?stn:wc;
@@ -897,7 +899,7 @@ function animalSound(kind,x,z){
       if(tall){L(2.4,3.8,.15,s.color,0,base+fh*2.2,dd/2+.4);L(2.8,.2,.3,TIM,0,base+fh*2.2+3.8,dd/2+.4);}   // kingdom banner on the front
       // chimney near the back corner, rising through the roof
       const clx=ww/2-1.5,clz=-(dd/2-1.3),mm=Math.max((Math.abs(clx)+.7)/(rw/2),(Math.abs(clz)+.7)/(rd/2)),hc=H*(1-Math.min(.9,mm))+1.8;
-      L(1.4,hc,1.4,PLINTH,clx,y0-.2,clz);L(1.7,.25,1.7,0x4a443d,clx,y0-.2+hc,clz);
+      if(!OY){L(1.4,hc,1.4,PLINTH,clx,y0-.2,clz);L(1.7,.25,1.7,0x4a443d,clx,y0-.2+hc,clz);}
       hip(cx,cz,y0,rw,rd,H,roofBase.clone().multiplyScalar(.85+rr()*.3).getHex(),odd,1);
       if(tall){add(.25,4.5,.25,TIM,cx,y0+H-.6,cz);add(2.2,1.2,.12,s.color,cx+1.2,y0+H+2.4,cz);}
       // night lantern by the door
@@ -915,7 +917,7 @@ function animalSound(kind,x,z){
         const m=new THREE.Mesh(g,mat);m.position.set(tx,y+hh/2,tz);scene.add(m);return m;};
       cyl(r*1.2,r*1.28,1.4,0,stoneMat);cyl(r*.93,r,h,1.4,stoneMat);
       const top=h+1.4;cyl(r*1.2,r*1.05,1,top,stoneMat);cyl(r*1.12,r*1.12,3.4,top+1,woodMat);
-      const y0=top+4.4,Hc=r*2.8,cone=new THREE.Mesh(new THREE.ConeGeometry(r*1.55,Hc,16),new THREE.MeshLambertMaterial({color:s.color,map:TEX.roof}));
+      const y0=top+4.4,Hc=r*2.8,cone=new THREE.Mesh(new THREE.ConeGeometry(r*1.55,Hc,16),new THREE.MeshLambertMaterial(OY?{color:OA.thatch}:{color:s.color,map:TEX.roof}));
       cone.position.set(tx,y0+Hc/2,tz);scene.add(cone);
       const sn=new THREE.Mesh(new THREE.ConeGeometry(r*1.55*.52,Hc*.52,16),snowMat);sn.position.set(tx,y0+Hc*.74,tz);sn.scale.setScalar(1.03);sn.visible=false;scene.add(sn);snowCaps.push(sn);
       add(.25,3.4,.25,TIM,cx,y0+Hc-.2,cz);add(2.2,1.2,.12,s.color,cx+1.2,y0+Hc+2.2,cz);
@@ -930,18 +932,18 @@ function animalSound(kind,x,z){
     function belltower(cx,cz,w,h){
       if(!ok(cx,cz,w/2+2.5,w/2+2.5))return false;
       const tx=X+cx,tz=Z+cz;
-      add(w,h,w,stoneC,cx,0,cz);for(let k=1;k*5<h;k++)add(w+.35,.35,w+.35,0x6f6a64,cx,k*5,cz);   // shaft with mortar bands
+      add(w,h,w,stoneC,cx,0,cz);for(let k=1;k*5<h;k++)add(w+.35,.35,w+.35,OY?0xc8452f:0x6f6a64,cx,k*5,cz);   // shaft with mortar bands
       add(w+1.6,.9,w+1.6,PLINTH,cx,0,cz);add(w+1.2,1,w+1.2,PLINTH,cx,h,cz);                      // plinth and the gallery floor
       const y1=h+1,P=w/2-.7;
       for(const sx of[-1,1])for(const sz of[-1,1])add(1.4,5.2,1.4,stoneC,cx+sx*P,y1,cz+sz*P);   // belfry pillars
       add(2.2,2.6,2.2,0xd4a853,cx,y1+1,cz);add(.3,1.2,.3,TIM,cx,y1+3.6,cz);                        // the bell
       add(w+1.2,.7,w+1.2,PLINTH,cx,y1+5.2,cz);
-      for(const sg of[-1,1]){const cy=h*.62;                                                       // clock faces and hands
+      if(!OY)for(const sg of[-1,1]){const cy=h*.62;                                                       // clock faces and hands
         add(3.6,3.6,.3,0xf4efe0,cx,cy,cz+sg*(w/2+.1));add(.2,1.3,.12,0x2a1a10,cx,cy+1.8,cz+sg*(w/2+.3));add(1,.2,.12,0x2a1a10,cx+.45,cy+1.7,cz+sg*(w/2+.3));
         add(.3,3.6,3.6,0xf4efe0,cx+sg*(w/2+.1),cy,cz);add(.12,1.3,.2,0x2a1a10,cx+sg*(w/2+.3),cy+1.8,cz);add(.12,.2,1,0x2a1a10,cx+sg*(w/2+.3),cy+1.7,cz+.45);}
       for(const yy of[h*.22,h*.42,h*.82])for(const sg of[-1,1]){win(.6,2.4,.35,cx+sg*1.2,yy,cz+sg*0+(w/2+.05));win(.6,2.4,.35,cx+sg*1.2,yy,cz-(w/2+.05));win(.35,2.4,.6,cx+(w/2+.05),yy,cz+sg*1.2);win(.35,2.4,.6,cx-(w/2+.05),yy,cz+sg*1.2);}
       win(2.2,2.6,.4,cx,.9,cz+w/2+.05);                                                              // door toward the castle
-      const y0=y1+5.9,Hc=w*1.7,rw=w+2;hip(cx,cz,y0,rw,rw,Hc,s.color,0,1);
+      const y0=y1+5.9,Hc=w*1.7,rw=w+2;hip(cx,cz,y0,rw,rw,Hc,OY?OA.thatch:s.color,0,1);
       add(.3,4,.3,TIM,cx,y0+Hc-.4,cz);add(2.4,1.3,.12,s.color,cx+1.3,y0+Hc+2.2,cz);
       glow(cx,y1+2.2,cz,12);
       colliders.push({x:tx,z:tz,hw:w/2+1,hd:w/2+1});return true;
@@ -970,14 +972,31 @@ function animalSound(kind,x,z){
       label(s.name.split(' ')[0]+' Church',X+cx,32,Z+tz,.5);
       return true;
     }
+    // ---- Oyo council hall: raised earthen platform, long mud-brick hall with a red and gold painted band, deep thatched roof on carved verandah posts ----
+    function hall(cx,cz){
+      const nw=12,nd=20,nh=5,vx=nw/2+2;
+      if(!ok(cx,cz,vx+1.5,nd/2+2))return false;
+      add(nw+5.6,.8,nd+3.6,OA.floor,cx,0,cz);
+      add(nw,nh,nd,OA.wall,cx,.8,cz);add(nw+.2,.5,nd+.2,0xc8452f,cx,.8+nh-.7,cz);add(nw+.3,.3,nd+.3,0xd9b84a,cx,.8+nh-1.3,cz);
+      for(let k=0;k<6;k++)for(const t of[-1,1]){const pz=cz-8.5+k*3.4;add(.7,nh,.7,TIM,cx+t*vx,.8,pz);add(1.1,.4,1.1,0xd9b84a,cx+t*vx,.8+nh*.55,pz);}   // carved posts
+      for(const t of[-1,1])add(.5,.5,nd+.6,TIM,cx+t*vx,.8+nh,cz);
+      win(3,3.8,.4,cx,.8,cz+nd/2+.05);add(3.8,.4,.5,TIM,cx,.8+3.8,cz+nd/2+.15);for(const t of[-1,1])add(.4,4,.5,TIM,cx+t*1.8,.8,cz+nd/2+.15);   // doorway
+      for(let k=0;k<4;k++)for(const t of[-1,1])win(.3,1.4,1.2,cx+t*(nw/2+.05),2.6,cz-6+k*4);
+      const y0=.8+nh+.5,H=6.4;hip(cx,cz,y0,nw+6.4,nd+3,H,OA.thatch,0,1);
+      add(.25,5,.25,TIM,cx,y0+H-.6,cz);add(2.4,1.3,.12,s.color,cx+1.3,y0+H+2.6,cz);
+      for(const t of[-1,1])lantern(scene,X+cx+t*2.4,3.2,Z+cz+nd/2+1.2,3.4);glow(cx,5,cz,16);
+      colliders.push({x:X+cx,z:Z+cz,hw:vx+.9,hd:nd/2+.9});
+      label(s.name.split(' ')[0]+' Council Hall',X+cx,24,Z+cz+nd/2,.5);
+      return true;
+    }
     // order matters: landmarks first, then the storey houses (candidates the roads, river or edge of the map rule out are simply skipped)
-    for(const[chx,chz]of[[-72,3],[72,3]])if(church(chx,chz))break;     // west flank, else east (a ring road can block one side)
+    for(const[chx,chz]of(OY?[[72,3],[-72,3]]:[[-72,3],[72,3]]))if(OY?hall(chx,chz):church(chx,chz))break;     // west flank, else east (a ring road can block one side)
     watchtower(-80,-26,4.6,26);watchtower(80,-26,4.6,26);
     belltower(0,-80,9,27);
-    house(-58,-60,0,5,13,12,true);house(58,-60,0,5,13,12,true);
+    house(-58,-60,0,OY?3:5,13,12,true);house(58,-60,0,OY?3:5,13,12,true);
     const hs=[[-66,-6,1],[66,-6,3],[-66,13,1],[66,13,3],[-84,-12,1],[84,-12,3],[-84,8,1],[84,8,3],
               [-38,-56,0],[38,-56,0],[-30,-76,0],[30,-76,0],[-42,-74,0],[42,-74,0],[-88,-40,1],[88,-40,3]];
-    for(const[x,z,o]of hs)house(x,z,o,pick([2,3,2,3,3]),pick([9,10,11]),pick([8,9]),false);
+    for(const[x,z,o]of hs)house(x,z,o,OY?pick([1,2,1,2,2]):pick([2,3,2,3,3]),pick([9,10,11]),pick([8,9]),false);
 
     // ---- small one-storey cottages scattered across the whole kingdom, out into the countryside ----
     function cottage(cx,cz,o){
@@ -985,14 +1004,14 @@ function animalSound(kind,x,z){
       if(!ok(cx,cz,FW/2+1.4,FD/2+1.4,true))return false;
       const L=(w2,h,d2,c,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);add(odd?d2:w2,h,odd?w2:d2,c,cx+wx,y,cz+wz);};
       const LW=(w2,h,d2,lx,y,lz)=>{const[wx,wz]=rot(o,lx,lz);win(odd?d2:w2,h,odd?w2:d2,cx+wx,y,cz+wz);};
-      const wc=pick(WALL),shut=pick(SHUT),base=.5,fh=3.2,y0=base+fh;
+      const wc=pick(WL),shut=pick(SH),base=.5,fh=3.2,y0=base+fh;
       L(w+.4,base,d+.4,PLINTH,0,0,0);L(w,fh,d,wc,0,base,0);
       for(const sx of[-1,1])for(const sz of[-1,1])L(.4,fh,.4,TIM,sx*w/2,base,sz*d/2);
       L(w+.2,.3,d+.2,TIM,0,y0-.3,0);
       L(1.4,2.3,.3,DARKW,0,base,d/2+.05);L(1.9,.3,.4,TIM,0,base+2.3,d/2+.1);for(const sx of[-1,1])L(.25,2.5,.4,TIM,sx*.8,base,d/2+.1);
       for(const sx of[-1,1]){const wx2=sx*w*.3;LW(1,1.2,.25,wx2,base+1.1,d/2+.1);L(.25,1.2,.14,shut,wx2-.7,base+1.1,d/2+.1);L(.25,1.2,.14,shut,wx2+.7,base+1.1,d/2+.1);LW(.25,1.2,1,sx*(w/2+.1),base+1.1,0);}
       const rw=w+1.6,rd=d+1.6,H=pick([3,3.4,3.8]),clx=w/2-1,clz=-(d/2-1),mm=Math.max((Math.abs(clx)+.6)/(rw/2),(Math.abs(clz)+.6)/(rd/2)),hc=H*(1-Math.min(.9,mm))+1.4;
-      L(1.1,hc,1.1,PLINTH,clx,y0-.2,clz);L(1.4,.22,1.4,0x4a443d,clx,y0-.2+hc,clz);
+      if(!OY){L(1.1,hc,1.1,PLINTH,clx,y0-.2,clz);L(1.4,.22,1.4,0x4a443d,clx,y0-.2+hc,clz);}
       hip(cx,cz,y0,rw,rd,H,pick([roofBase.clone().multiplyScalar(.9+rr()*.25).getHex(),0xa88f55,0x8a6a45]),odd,1);
       {const[lx2,lz2]=rot(o,1.3,d/2+.6);lantern(scene,X+cx+lx2,2.4,Z+cz+lz2,3);}
       colliders.push({x:X+cx,z:Z+cz,hw:FW/2+.5,hd:FD/2+.5});return true;
