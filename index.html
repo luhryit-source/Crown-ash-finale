@@ -564,6 +564,8 @@ function makeUnit(c,x,z){
   const aR=piece(g,key+'arm'+kind,arm,.67,2.45+up,0);
   return{g,lL,lR,aR,kind,hp:kind==='cavalry'?45:30,t:0,cd:Math.random()*.5,sw:0,dead:false,dt:0};
 }
+// register every swordsman, archer and horseman from the moment they are built (the training ground builds its soldiers at start-up)
+let araAll=[];{const _mk=makeUnit;makeUnit=function(c,x,z){const u=_mk(c,x,z);if(u&&(u.kind==='sword'||u.kind==='cavalry'||u.kind==='archer'))araAll.push(u);return u;};}
 const rider=new THREE.Group();while(hero.children.length)rider.add(hero.children[0]);hero.add(rider);
 let mounted=false,steed=null,ownHorse=false,rankKing=null;
 // rank decides what you get: kings keep an army, a royal horse and the parade ground; citizens get a house, and may buy a plain horse
@@ -3367,8 +3369,7 @@ try{const NN=[[rxEl,'Relic'],[jbEl,'Errand'],[cvEl,'Caravan'],[wrEl,'Wraiths'],[
 }catch(e){}
 
 // ---- Realistic warriors: Ara 3D Gen Maasai model (embedded, ~1 MB, 12.7k tris) replaces the blocky swordsmen nearest the hero; everyone else (and the king) stays blocky ----
-const ARA_MAX=24,ARA_NEAR=110;let araTpl=null,araAll=[],araOn=[],araT=0;
-{const _mk=makeUnit;makeUnit=function(c,x,z){const u=_mk(c,x,z);if(u&&(u.kind==='sword'||u.kind==='cavalry'||u.kind==='archer'))araAll.push(u);return u;};}
+const ARA_MAX=24,ARA_NEAR=110;let araTpl=null,araOn=[],araT=0;
 function araGo(r,n,ts){const a=r.acts[n];if(!a)return;a.timeScale=ts||1;if(r.cur===a)return;a.reset().fadeIn(.18).play();if(r.cur)r.cur.fadeOut(.18);r.cur=a;}
 function araIn(u){const m=THREE.SkeletonUtils.clone(araTpl.scene);m.scale.setScalar(1.75);const mix=new THREE.AnimationMixer(m),acts={};
   for(const c of araTpl.anims){const a=mix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}acts[c.name]=a;}
@@ -3382,7 +3383,7 @@ function araTick(dt){if(!araTpl)return;
     araOn=araOn.filter(u=>{if(c.includes(u)&&u.g.parent&&!u.dead)return true;araOut(u);return false;});
     for(const u of c)if(!u.ara)araIn(u);}
   for(const u of araOn){const r=u.ara,p=u.g.position,v=Math.hypot(p.x-r.last.x,p.z-r.last.z)/Math.max(dt,.001);r.last.copy(p);
-    if(r.sw>0)r.sw-=dt;else if(u.sw>0){r.sw=.9;const a=r.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(r.cur&&r.cur!==a)r.cur.fadeOut(.1);r.cur=a;}}
+    if(r.sw>0)r.sw-=dt;else if(u.sw>0||(u.kind==='sword'&&u.aR&&Math.abs(u.aR.rotation.x)>.9)){r.sw=.9;const a=r.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(r.cur&&r.cur!==a)r.cur.fadeOut(.1);r.cur=a;}}
     if(r.sw<=0){if(u.kind==='cavalry')araGo(r,'Ride horse (trot)',v>.6?Math.min(2,v/6+.4):.001);else if(v>5)araGo(r,'Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)araGo(r,'Walk',Math.max(.7,Math.min(1.6,v/2.6)));else araGo(r,'Sword idle (guard)',1);}
     r.acc+=dt;if((u.araD||0)<45||r.acc>=.1){r.mix.update(r.acc);r.acc=0;}}} // far warriors animate at 10 fps to save heat
 (function(){try{
