@@ -372,8 +372,8 @@ for(const s of SEATS){
   s.cx=(s.x-1800)/8*KS;s.cz=(s.y-1260)/8*KS;s.gx=s.cx;s.gz=s.cz+38;s.sx=s.cx;s.sz=s.cz+12;s.foes=[];
   const X=s.cx,Z=s.cz;
   const d=new THREE.Mesh(new THREE.CylinderGeometry(95,95,.1,28),new THREE.MeshLambertMaterial({color:GRASS.clone().lerp(new THREE.Color(s.color),.4)}));
-  d.position.set(X,.05,Z);if(KPof(s)){d.userData.kp=KPof(s).biome.disc;d.material.color.setHex(d.userData.kp);}scene.add(d);discs.push([d,new THREE.Color(s.color)]);
-  box(80,.15,60,0xa89f86,X,0,Z).material=KPof(s)?oyoPave(80,60):courtMat;
+  d.position.set(X,KPof(s)?-.04:.05,Z);if(KPof(s)){d.userData.kp=KPof(s).biome.disc;d.material.color.setHex(d.userData.kp);}scene.add(d);discs.push([d,new THREE.Color(s.color)]);
+  box(80,KPof(s)?.07:.15,60,0xa89f86,X,0,Z).material=KPof(s)?oyoPave(80,60):courtMat;
   const stone=KPof(s)?KPof(s).arch.wall:new THREE.Color(0x8d8782).lerp(new THREE.Color(s.color),.25).getHex();
   const wall=(w,dd,x,z)=>{box(w,8,dd,stone,X+x,0,Z+z,true);const L=w>dd?w:dd,n=Math.floor(L/6);
     for(let i=0;i<(KPof(s)?0:n);i++){const o=-L/2+3+i*6;MER.push(w>dd?[X+x+o,8,Z+z]:[X+x,8,Z+z+o]);}};
@@ -487,7 +487,7 @@ for(const s of SEATS){const P=KPof(s);if(!P)continue;
   const inCell=(x,z,m,e)=>kpAt(x,z)===s&&Math.hypot(x-X,z-Z)>=e&&!nearRoad(x,z,m);
   {const tl=[];for(let x=WORLD.x0+4;x<WORLD.x1;x+=8)for(let z=WORLD.z0+4;z<WORLD.z1;z+=8)if(kpAt(x,z)===s&&!nearRiver(x,z,4))tl.push([x,z]); // dry gold grass in slow swells
    const m=new THREE.InstancedMesh(new THREE.BoxGeometry(8.1,.06,8.1),new THREE.MeshLambertMaterial({color:0xffffff}),tl.length);
-   tl.forEach(([x,z],i)=>{const k=Math.sin(x/70)*Math.cos(z/90)*.5+.5;o.position.set(x,.03,z);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,ct.setHex(B.grass).lerp(c2.setHex(B.alt),Math.min(1,k*.7+hash2(i,1,3)*.25)));});
+   tl.forEach(([x,z],i)=>{const k=Math.sin(x/70)*Math.cos(z/90)*.5+.5;o.position.set(x,.01,z);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,ct.setHex(B.grass).lerp(c2.setHex(B.alt),Math.min(1,k*.7+hash2(i,1,3)*.25)));});
    m.receiveShadow=true;m.frustumCulled=false;scene.add(m);}
   for(let i=0,n=0;i<200&&n<26;i++){const x=X+(R()-.5)*420,z=Z+(R()-.5)*420;if(!inCell(x,z,40,110))continue;n++; // low grassy swells
    const w=40+R()*60,g=new THREE.Mesh(new THREE.SphereGeometry(1,18,8),new THREE.MeshLambertMaterial({color:new THREE.Color(B.grass).lerp(new THREE.Color(B.alt),R()*.6)}));
@@ -501,9 +501,9 @@ for(const s of SEATS){const P=KPof(s);if(!P)continue;
      for(let j=0;j<4&&n<120;j++){const r=j?big*(.35+R()*.4):big,a=R()*6.28,d=j?big*(.7+R()*.6):0;o.position.set(x+Math.cos(a)*d,r*.25,z+Math.sin(a)*d);o.rotation.set(R()*3,R()*3,R()*3);o.scale.set(r,r*(.6+R()*.3),r);o.updateMatrix();m.setMatrixAt(n++,o.matrix);}}
    m.count=n;m.frustumCulled=false;scene.add(m);}
   const acacia=(x,z,k)=>{for(const [g,mt] of[[acWood,barkMat],[acLeaf,acMat]]){const q=new THREE.Mesh(g,mt);q.position.set(X+x,0,Z+z);q.scale.setScalar(k);scene.add(q);}colliders.push({x:X+x,z:Z+z,hw:1,hd:1});};
-  bx(36,.4,24,A.floor,0,0,-2).material=oyoPave(36,24);acacia(31,8,1.4); // broad palace court: raised earthen terrace and a shade tree
-  {const pz=98,pl=new THREE.Mesh(new THREE.CylinderGeometry(15,15,.16,32),oyoPave(30,30)); // great community square where the village road meets the highway
-   pl.position.set(X,.08,Z+pz);pl.receiveShadow=true;scene.add(pl);
+  bx(36,.085,24,A.floor,0,0,-2).material=oyoPave(36,24);acacia(31,8,1.4); // broad palace court: raised earthen terrace and a shade tree
+  {const pz=98,pl=new THREE.Mesh(new THREE.CylinderGeometry(15,15,.07,32),oyoPave(30,30)); // great community square where the village road meets the highway
+   pl.position.set(X,.035,Z+pz);pl.receiveShadow=true;scene.add(pl);
    const rim=new THREE.Mesh(new THREE.TorusGeometry(15,.25,6,40),lam(A.wall));rim.rotation.x=Math.PI/2;rim.position.set(X,.2,Z+pz);scene.add(rim);
    const da=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.4,.4,20),lam(A.wall));da.position.set(X-22,.2,Z+pz);scene.add(da);acacia(-22,pz,1.5); // shade tree stands beside the square, leaving the way to the gate open
    [[-10,-6],[10,-6],[-11,3],[11,3],[-8,10],[8,10]].forEach(([x,z],i)=>{const col=[0xc8452f,0xe0b43a,0x2f7a4a,0x2c5aa0][i%4];bx(3.2,1.1,1.5,TIM,x,0,pz+z,true);bx(4,.18,2.4,col,x,2.8,pz+z);
@@ -1205,19 +1205,28 @@ const vb=document.getElementById('view');
 vb.addEventListener('click',()=>{firstPerson=!firstPerson;vb.textContent=firstPerson?'Third person':'First person';hero.visible=!firstPerson;});
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
+const LASTPOS=new WeakMap(); // where each mover stood last, so a fast step can't jump over a wall
 function collide(p,isHero){
-  const push=(q,R,L)=>{for(const c of (L||colliders)){
+  const push=(q,R,L)=>{for(const c of L){
     const nx=Math.max(c.x-c.hw,Math.min(q.x,c.x+c.hw)),nz=Math.max(c.z-c.hd,Math.min(q.z,c.z+c.hd));
     const dx=q.x-nx,dz=q.z-nz,d=Math.hypot(dx,dz);
-    if(d<R){if(d===0){q.x=c.x+c.hw+R;continue;}q.x=nx+dx/d*R;q.z=nz+dz/d*R;}
+    if(d>=R)continue;
+    if(d>0){q.x=nx+dx/d*R;q.z=nz+dz/d*R;continue;}
+    const ex=c.hw-Math.abs(q.x-c.x),ez=c.hd-Math.abs(q.z-c.z); // inside: leave by the nearest face, never the far side
+    if(ex<ez)q.x=c.x+(q.x<c.x?-1:1)*(c.hw+R);else q.z=c.z+(q.z<c.z?-1:1)*(c.hd+R);
   }};
-  if(isHero&&mounted&&!inside){ // a horse is long: test its head, middle and rump so none of it enters a wall
-    const fx=Math.sin(hero.rotation.y),fz=Math.cos(hero.rotation.y);
-    for(const o of[1.5,.4,-.9]){const q={x:p.x+fx*o,z:p.z+fz*o},ox=q.x,oz=q.z;push(q,.85);p.x+=q.x-ox;p.z+=q.z-oz;}
-  }else push(p,0.8);
-  if(isHero&&!inside&&BORDER.length){if(mounted){const fx=Math.sin(hero.rotation.y),fz=Math.cos(hero.rotation.y);for(const o of[1.5,.4,-.9]){const q={x:p.x+fx*o,z:p.z+fz*o},ox=q.x,oz=q.z;push(q,.85,BORDER);p.x+=q.x-ox;p.z+=q.z-oz;}}else push(p,.8,BORDER);}
+  const solid=(q,R)=>{push(q,R,colliders);if(!(isHero&&inside))push(q,R,BORDER);};
+  const one=()=>{
+    if(isHero&&mounted&&!inside){ // a horse is long: check from its middle outwards to head and rump
+      const fx=Math.sin(hero.rotation.y),fz=Math.cos(hero.rotation.y);
+      for(const o of[0,.5,1,1.5,-.45,-.9]){const q={x:p.x+fx*o,z:p.z+fz*o},ox=q.x,oz=q.z;solid(q,.85);p.x+=q.x-ox;p.z+=q.z-oz;}
+    }else solid(p,.8);};
+  const last=LASTPOS.get(p),tx=p.x,tz=p.z,far=last?Math.hypot(tx-last.x,tz-last.z):99;
+  if(far<6){const n=Math.max(1,Math.ceil(far/.35)),sx=(tx-last.x)/n,sz=(tz-last.z)/n;p.x=last.x;p.z=last.z;for(let i=0;i<n;i++){p.x+=sx;p.z+=sz;one();}}
+  else one();
   if(isHero&&inside){const bx=room>=10?HS_X-1.2:14.2,bz=room>=10?HS_Z-1.2:11.8;p.x=Math.max(RX()-bx,Math.min(RX()+bx,p.x));p.z=Math.max(IZ-bz,Math.min(IZ+bz,p.z));}
   else{p.x=Math.max(WORLD.x0+10,Math.min(WORLD.x1-10,p.x));p.z=Math.max(WORLD.z0+15,Math.min(WORLD.z1-8,p.z));}
+  LASTPOS.set(p,{x:p.x,z:p.z});
 }
 // ---- battle effects: sparks, slashes, arrows, damage numbers, sound ----
 const FX={parts:[],flashes:[],slashes:[],arrows:[],nums:[],shake:0,hurt:0};
@@ -1503,7 +1512,7 @@ function updateNet(dt){
     while(p.esc.length>want)scene.remove(p.esc.pop().g);
     p.esc.forEach((e,i)=>{const row=Math.floor(i/4),col=i%4-1.5,sn=Math.sin(g.rotation.y),cs=Math.cos(g.rotation.y),back=3.2+row*1.8,lat=col*1.6;
       const tx=g.position.x-sn*back+cs*lat,tz=g.position.z-cs*back-sn*lat,ex=tx-e.g.position.x,ez=tz-e.g.position.z,kk=Math.min(1,dt*5);
-      e.g.visible=g.visible;e.g.position.x+=ex*kk;e.g.position.z+=ez*kk;e.g.rotation.y=g.rotation.y;
+      e.g.visible=g.visible;e.g.position.x+=ex*kk;e.g.position.z+=ez*kk;e.g.rotation.y=g.rotation.y;if(Math.hypot(ex,ez)>25){e.g.position.x=tx;e.g.position.z=tz;}collide(e.g.position);
       if(Math.hypot(ex,ez)>.15){e.t+=dt*10;const w=Math.sin(e.t)*.7;e.lL.rotation.x=w;e.lR.rotation.x=-w;}else e.lL.rotation.x=e.lR.rotation.x=0;});}
   for(let i=bubbles.length-1;i>=0;i--){bubbles[i].t-=dt;if(bubbles[i].t<=0)dropBubble(i);}
   paintHeld();netT+=dt;if(netT>.2){netT=0;Net.send({t:'pos',n:player.name||'Wanderer',r:player.title||ROLES[player.role]||'Ruler',c:home.color,s:home.id,x:hero.position.x,z:hero.position.z,ry:hero.rotation.y,a:Math.min(36,army.length),v:!inside&&!carOn,k:inside&&keep?keep.id:undefined,o:(courtOpen&&inside&&keep===home&&!visitFrom)?true:undefined});}
@@ -3850,7 +3859,7 @@ function deerNear(){if(!DEER||inside)return null;const hp=hero.position,R=(mount
   for(const d of DEER){if(d.dead||!d.g.visible)continue;const dd=Math.hypot(d.g.position.x-hp.x,d.g.position.z-hp.z);if(dd<bd){bd=dd;b=d;}}return b;}
 function huntDeer(d){const hp=hero.position,q=d.g.position;hero.rotation.y=Math.atan2(q.x-hp.x,q.z-hp.z);swing=.3;atkCd=.45;sfx('swing',hp.x,hp.z);
   d.dead=true;d.rt=0;if(d.cur){d.cur.stop();d.cur=null;}eco.food+=25;capMsg='A fine kill! Venison adds 25 food to your larder.';capT=4;}
-function deerBlocked(x,z){return x<WORLD.x0+25||x>WORLD.x1-25||z<WORLD.z0+25||z>WORLD.z1-25||nearRiver(x,z,5)||SEATS.some(q=>Math.hypot(x-q.cx,z-q.cz)<95);}
+function deerBlocked(x,z){const hit=c=>Math.abs(x-c.x)<c.hw+1.5&&Math.abs(z-c.z)<c.hd+1.5;return colliders.some(hit)||BORDER.some(hit)||x<WORLD.x0+25||x>WORLD.x1-25||z<WORLD.z0+25||z>WORLD.z1-25||nearRiver(x,z,5)||SEATS.some(q=>Math.hypot(x-q.cx,z-q.cz)<95);}
 function deerTick(dt){if(!DEER)return;deerT+=dt;const hp=hero.position,scare=mounted&&!inside?34:20;
   for(const d of DEER){const q=d.g.position,dx=q.x-hp.x,dz=q.z-hp.z,dist=Math.hypot(dx,dz);
     if(d.dead){d.rt+=dt;if(d.g.visible){d.g.rotation.z+=(1.45-d.g.rotation.z)*Math.min(1,dt*6);q.y+=(-.05-q.y)*Math.min(1,dt*4);}
