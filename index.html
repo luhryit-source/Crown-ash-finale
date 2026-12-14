@@ -212,7 +212,7 @@ function scatterGround(){
       '#include <begin_vertex>\nfloat ph=instanceMatrix[3].x*.21+instanceMatrix[3].z*.17;transformed.x+=sin(wind*1.8+ph)*.22*position.y;transformed.z+=cos(wind*1.3+ph)*.12*position.y;');};
     RR.tufts.push([m,src]);return m;};
   RR.tufts=[];
-  const far=()=>{let x,z;do{x=WORLD.x0+6+Math.random()*(WORLD.w-12);z=WORLD.z0+6+Math.random()*(WORLD.h-12);}while(SEATS.some(q=>Math.hypot(x-q.cx,z-q.cz)<95));return[x,z];};
+  const far=()=>{let x,z;do{x=WORLD.x0+6+Math.random()*(WORLD.w-12);z=WORLD.z0+6+Math.random()*(WORLD.h-12);}while(SEATS.some(q=>Math.hypot(x-q.cx,z-q.cz)<95)||kpAt(x,z));return[x,z];};
   place(g,blades(ground.material),PHONE?3000:9500,far,0,1.1);
   SEATS.forEach((q,i)=>place(g,blades(discs[i][0].material),PHONE?350:900,clump(q.cx,q.cz,93),.1,1));
   const stone=new THREE.MeshLambertMaterial({color:0x8d877c});
@@ -232,7 +232,7 @@ function initRealism(){
     leafMat.map=TEX.leaf;leafMat.needsUpdate=true;
     courtMat.map=TEX.stone;courtMat.needsUpdate=true;
     const gd=TEX.grass.clone();gd.repeat.set(30,30);gd.needsUpdate=true;
-    for(const [d] of discs){d.material.map=gd;d.material.needsUpdate=true;d.receiveShadow=true;d.castShadow=false;}
+    for(const [d] of discs){d.material.map=d.userData.kp?null:gd;d.material.needsUpdate=true;d.receiveShadow=true;d.castShadow=false;}
     // sky dome: horizon takes the live sky colour, zenith deepens above it
     RR.u={top:{value:new THREE.Color(0x3f78c4)},bot:{value:new THREE.Color(SKY)},sunDir:{value:new THREE.Vector3(0,1,0)},moonDir:{value:new THREE.Vector3(0,1,0)},
       sunAmt:{value:1},moonAmt:{value:0},time:{value:0},cloudCol:{value:new THREE.Color(0xffffff)}};
@@ -340,6 +340,13 @@ const SEATS=[
 {id:'ashford',name:'Oyo',color:0x67b97a,x:3040,y:470},
 {id:'oakhaven',name:'Songhai',color:0xe08b47,x:3020,y:1980},
 {id:'blackfen',name:'Ife',color:0xc86464,x:1940,y:2040}];
+// ---- kingdom identity: each kingdom gets its own land, buildings, materials and way of life (Oyo first) ----
+const KP={ashford:{blurb:'Oyo: horse-lords of the savanna. Cavalry cost a quarter less and ride tougher; farms and market stalls pay more.',
+  biome:{grass:0xc7ae55,alt:0x98a247,disc:0xc9b25c,tuft:0xd9c463,rock:0x9b8b76},
+  arch:{wall:0xb5774b,thatch:0xcfa84e,floor:0xd3b47c,homes:[0xb87a4e,0xa96b43,0xc28c5e,0xaf7248]},
+  perks:{cavCost:.75,cavHp:1.35,farm:1.25,trade:1.5}}};
+const KPof=s=>(s&&KP[s.id])||null,kpPerk=(s,k)=>{const p=KPof(s);return p&&p.perks[k]||1;};
+const kpAt=(x,z)=>{let b=null,d=1e9;for(const q of SEATS){const e=Math.hypot(x-q.cx,z-q.cz);if(e<d){d=e;b=q;}}return KPof(b)?b:null;};
 function label(text,x,y,z,k){k=k||1;
   const c=document.createElement('canvas');c.width=256;c.height=48;const g=c.getContext('2d');
   g.fillStyle='rgba(34,28,26,.75)';g.fillRect(0,0,256,48);g.fillStyle='#f6e9cf';g.font='24px Georgia';g.textAlign='center';g.fillText(text,128,32);
@@ -351,11 +358,11 @@ for(const s of SEATS){
   s.cx=(s.x-1800)/8*KS;s.cz=(s.y-1260)/8*KS;s.gx=s.cx;s.gz=s.cz+38;s.sx=s.cx;s.sz=s.cz+12;s.foes=[];
   const X=s.cx,Z=s.cz;
   const d=new THREE.Mesh(new THREE.CylinderGeometry(95,95,.1,28),new THREE.MeshLambertMaterial({color:GRASS.clone().lerp(new THREE.Color(s.color),.4)}));
-  d.position.set(X,.05,Z);scene.add(d);discs.push([d,new THREE.Color(s.color)]);
-  box(80,.15,60,0xa89f86,X,0,Z).material=courtMat;
-  const stone=new THREE.Color(0x8d8782).lerp(new THREE.Color(s.color),.25).getHex();
+  d.position.set(X,.05,Z);if(KPof(s)){d.userData.kp=KPof(s).biome.disc;d.material.color.setHex(d.userData.kp);}scene.add(d);discs.push([d,new THREE.Color(s.color)]);
+  box(80,.15,60,0xa89f86,X,0,Z).material=KPof(s)?lam(KPof(s).arch.floor):courtMat;
+  const stone=KPof(s)?KPof(s).arch.wall:new THREE.Color(0x8d8782).lerp(new THREE.Color(s.color),.25).getHex();
   const wall=(w,dd,x,z)=>{box(w,8,dd,stone,X+x,0,Z+z,true);const L=w>dd?w:dd,n=Math.floor(L/6);
-    for(let i=0;i<n;i++){const o=-L/2+3+i*6;MER.push(w>dd?[X+x+o,8,Z+z]:[X+x,8,Z+z+o]);}};
+    for(let i=0;i<(KPof(s)?0:n);i++){const o=-L/2+3+i*6;MER.push(w>dd?[X+x+o,8,Z+z]:[X+x,8,Z+z+o]);}};
   wall(80,3,0,-30);wall(3,60,-40,0);wall(3,60,40,0);wall(33,3,-23.5,30);wall(33,3,23.5,30);
   try{const sh=new THREE.Shape();sh.moveTo(-9,0);sh.lineTo(-7,0);sh.lineTo(-7,6.2);sh.absellipse(0,6.2,7,4,Math.PI,0,true);sh.lineTo(7,0);sh.lineTo(9,0);sh.lineTo(9,13.4);sh.lineTo(-9,13.4);sh.closePath();
     const g=new THREE.ExtrudeGeometry(sh,{depth:3.6,bevelEnabled:false,curveSegments:18}),uv=g.attributes.uv;
@@ -373,7 +380,7 @@ for(const s of SEATS){
       const ct=new THREE.CanvasTexture(cv);ct.anisotropy=maxAniso;
       const pm=new THREE.Mesh(new THREE.PlaneGeometry(15,2.35),new THREE.MeshLambertMaterial({map:ct,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
       pm.position.set(X,11.9,Z+31.83);scene.add(pm);}
-    for(const o of[-6,0,6])MER.push([X+o,13.4,Z+30]);
+    if(!KPof(s))for(const o of[-6,0,6])MER.push([X+o,13.4,Z+30]);
   }catch(e){box(16,3,3,0x6a645f,X,6,Z+30);}
   // gate: iron portcullis and oak doors that shut at night, kingdom banners
   s.war=0;s.warT=0;s.gate=1;s.gcol=null;s.doors=[];
@@ -390,14 +397,14 @@ for(const s of SEATS){
       const m=new THREE.Mesh(g,sm());m.position.set(tx,h/2,tz);scene.add(m);colliders.push({x:tx,z:tz,hw:w/2,hd:w/2});
       const ring=new THREE.Mesh(new THREE.CylinderGeometry(r*1.18,r*1.05,1,16),sm());ring.position.set(tx,h+.5,tz);scene.add(ring);
       for(let k=0;k<8;k++){const a=k/8*Math.PI*2,mb=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.2,1.5),sm());mb.position.set(tx+Math.cos(a)*r*1.12,h+1.6,tz+Math.sin(a)*r*1.12);mb.rotation.y=-a;scene.add(mb);}
-      const H=w*1.3,R=r*1.45,y0=h+1,cone=new THREE.Mesh(new THREE.ConeGeometry(R,H,16),new THREE.MeshLambertMaterial({color:s.color,map:TEX.roof}));
+      const H=w*1.3,R=r*1.45,y0=h+1,cone=new THREE.Mesh(new THREE.ConeGeometry(R,H,16),new THREE.MeshLambertMaterial({color:KPof(s)?KPof(s).arch.thatch:s.color,map:TEX.roof}));
       cone.position.set(tx,y0+H/2,tz);scene.add(cone);
       const sn=new THREE.Mesh(new THREE.ConeGeometry(R*.52,H*.52,16),snowMat);sn.position.set(tx,y0+H*.74,tz);sn.scale.setScalar(1.03);sn.visible=false;scene.add(sn);snowCaps.push(sn);
     }catch(e){box(w,h,w,stone,X+x,0,Z+z,true);roof(w,w*.75,s.color,X+x,h,Z+z);snowCap(scene,w,w*.75,X+x,h,Z+z);}
   };
   for(const a of[-40,40])for(const b of[-30,30])tower(a,b,8,16);
   tower(-10.5,30,7,13);tower(10.5,30,7,13);
-  box(22,18,16,stone,X,0,Z-18,true);roof(22,9,s.color,X,18,Z-18);snowCap(scene,22,9,X,18,Z-18);
+  box(22,18,16,stone,X,0,Z-18,true);roof(22,9,KPof(s)?KPof(s).arch.thatch:s.color,X,18,Z-18);snowCap(scene,22,9,X,18,Z-18);
   for(const wx of[-7,-3.5,3.5,7])for(const wy of[7,12.5])pane(scene,1.3,2,X+wx,wy,Z-9.9);
   for(const wx of[-10.5,10.5])pane(scene,1.2,2,X+wx,8,Z+33.6);
   for(const [lx,lz] of[[-5.5,32.5],[5.5,32.5],[-4,-8.5],[4,-8.5],[-25,-4],[25,-4],[-18,18],[18,18]]){
@@ -448,7 +455,10 @@ const pineLeaf=joinGeo([[3,3.4,3.6],[2.45,3,5.3],[1.85,2.7,6.9],[1.2,2.5,8.4]].m
 const barkMat=new THREE.MeshLambertMaterial({color:0x5a3d26});
 const pineMat=leafMat; // follows the season like the oaks
 const o=new THREE.Object3D();
-for(const [wood,leaves,mat,list] of[[oakWood,oakLeaf,leafMat,T.filter((t,i)=>i%3)],[pineWood,pineLeaf,pineMat,T.filter((t,i)=>!(i%3))]]){
+const OYO_TREES=[];for(let i=T.length-1;i>=0;i--){const t=T[i],q=kpAt(t[0],t[1]);if(!q)continue;T.splice(i,1);if(rnd()<.45&&Math.hypot(t[0]-q.cx,t[1]-(q.cz+98))>26)OYO_TREES.push(t);}
+const acWood=joinGeo([stem(.3,.6,5.4,0,0,0,0,0),stem(.18,.32,2.6,0,4.6,0,.8,.5),stem(.18,.32,2.6,0,4.6,0,.8,3.6)]),
+  acLeaf=joinGeo([[3.8,0,6.6,0],[2.9,2.6,6.1,.4],[2.7,-2.4,5.9,-.8],[2.4,.4,5.8,2.6]].map(([r,x,y,z])=>ragged(new THREE.IcosahedronGeometry(r,1),r*.25).scale(1,.3,1).translate(x,y,z))),acMat=lam(0x9aa03e);
+for(const [wood,leaves,mat,list] of[[oakWood,oakLeaf,leafMat,T.filter((t,i)=>i%3)],[pineWood,pineLeaf,pineMat,T.filter((t,i)=>!(i%3))],[acWood,acLeaf,acMat,OYO_TREES]]){
   const byCell=new Map();list.forEach((t,i)=>{const key=Math.floor(t[0]/CELL)+','+Math.floor(t[1]/CELL);let q=byCell.get(key);if(!q){q={x:(Math.floor(t[0]/CELL)+.5)*CELL,z:(Math.floor(t[1]/CELL)+.5)*CELL,l:[]};byCell.set(key,q);}q.l.push([t,i]);});
   for(const q of byCell.values()){
     const a=new THREE.InstancedMesh(wood,barkMat,q.l.length),b=new THREE.InstancedMesh(leaves,mat,q.l.length);
@@ -456,6 +466,44 @@ for(const [wood,leaves,mat,list] of[[oakWood,oakLeaf,leafMat,T.filter((t,i)=>i%3
     a.frustumCulled=b.frustumCulled=false;scene.add(a,b);CELLS.push({x:q.x,z:q.z,m:[a,b]});}}
 
 // hero
+// ---- Oyo: open Guinea savanna, rolling grass, rocky outcrops, scattered acacia; palace court, great square, granaries, horse paddock ----
+for(const s of SEATS){const P=KPof(s);if(!P)continue;
+  const X=s.cx,Z=s.cz,B=P.biome,A=P.arch,TIM=0x5a3d26;let r2=Math.abs(Math.floor(s.cx))*7+11;const R=()=>(r2=(r2*16807)%2147483647)/2147483647;
+  const bx=(w,h,d,c,x,y,z,sol)=>box(w,h,d,c,X+x,y,Z+z,sol),ct=new THREE.Color(),c2=new THREE.Color(),o=new THREE.Object3D();
+  const inCell=(x,z,m,e)=>kpAt(x,z)===s&&Math.hypot(x-X,z-Z)>=e&&!nearRoad(x,z,m);
+  {const tl=[];for(let x=WORLD.x0+4;x<WORLD.x1;x+=8)for(let z=WORLD.z0+4;z<WORLD.z1;z+=8)if(kpAt(x,z)===s&&!nearRoad(x,z,9))tl.push([x,z]); // dry gold grass in slow swells
+   const m=new THREE.InstancedMesh(new THREE.BoxGeometry(8.1,.06,8.1),new THREE.MeshLambertMaterial({color:0xffffff}),tl.length);
+   tl.forEach(([x,z],i)=>{const k=Math.sin(x/70)*Math.cos(z/90)*.5+.5;o.position.set(x,.03,z);o.updateMatrix();m.setMatrixAt(i,o.matrix);m.setColorAt(i,ct.setHex(B.grass).lerp(c2.setHex(B.alt),Math.min(1,k*.7+hash2(i,1,3)*.25)));});
+   m.receiveShadow=true;m.frustumCulled=false;scene.add(m);}
+  for(let i=0,n=0;i<200&&n<26;i++){const x=X+(R()-.5)*420,z=Z+(R()-.5)*420;if(!inCell(x,z,40,110))continue;n++; // low grassy swells
+   const w=40+R()*60,g=new THREE.Mesh(new THREE.SphereGeometry(1,18,8),new THREE.MeshLambertMaterial({color:new THREE.Color(B.grass).lerp(new THREE.Color(B.alt),R()*.6)}));
+   g.scale.set(w,.5+R()*.9,w*(.6+R()*.5));g.rotation.y=R()*3;g.position.set(x,0,z);g.receiveShadow=true;scene.add(g);}
+  {const m=new THREE.InstancedMesh(new THREE.ConeGeometry(.28,1.6,4).translate(0,.8,0),new THREE.MeshLambertMaterial({color:B.tuft}),1500);let n=0; // tall dry grass
+   for(let i=0;i<4000&&n<1500;i++){const x=X+(R()-.5)*440,z=Z+(R()-.5)*440;if(!inCell(x,z,8,98))continue;const k=.7+R()*1.1;
+     o.position.set(x,0,z);o.rotation.set((R()-.5)*.3,R()*6.3,(R()-.5)*.3);o.scale.set(k,k*(.8+R()*.8),k);o.updateMatrix();m.setMatrixAt(n++,o.matrix);}
+   m.count=n;m.frustumCulled=false;scene.add(m);}
+  {const m=new THREE.InstancedMesh(ragged(new THREE.IcosahedronGeometry(1,1),.45),new THREE.MeshLambertMaterial({color:B.rock}),120);let n=0; // rocky outcrops
+   for(let i=0,k=0;i<400&&k<30;i++){const x=X+(R()-.5)*440,z=Z+(R()-.5)*440;if(!inCell(x,z,16,115))continue;k++;const big=2+R()*3;colliders.push({x,z,hw:big*.8,hd:big*.8});
+     for(let j=0;j<4&&n<120;j++){const r=j?big*(.35+R()*.4):big,a=R()*6.28,d=j?big*(.7+R()*.6):0;o.position.set(x+Math.cos(a)*d,r*.25,z+Math.sin(a)*d);o.rotation.set(R()*3,R()*3,R()*3);o.scale.set(r,r*(.6+R()*.3),r);o.updateMatrix();m.setMatrixAt(n++,o.matrix);}}
+   m.count=n;m.frustumCulled=false;scene.add(m);}
+  const acacia=(x,z,k)=>{for(const [g,mt] of[[acWood,barkMat],[acLeaf,acMat]]){const q=new THREE.Mesh(g,mt);q.position.set(X+x,0,Z+z);q.scale.setScalar(k);scene.add(q);}colliders.push({x:X+x,z:Z+z,hw:1,hd:1});};
+  bx(36,.4,24,A.floor,0,0,-2);acacia(31,8,1.4); // broad palace court: raised earthen terrace and a shade tree
+  {const pz=98,pl=new THREE.Mesh(new THREE.CylinderGeometry(15,15,.16,32),lam(A.floor)); // great community square where the village road meets the highway
+   pl.position.set(X,.08,Z+pz);pl.receiveShadow=true;scene.add(pl);
+   const rim=new THREE.Mesh(new THREE.TorusGeometry(15,.25,6,40),lam(A.wall));rim.rotation.x=Math.PI/2;rim.position.set(X,.2,Z+pz);scene.add(rim);
+   const da=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.4,.4,20),lam(A.wall));da.position.set(X,.2,Z+pz);scene.add(da);acacia(0,pz,1.7);
+   [[-10,-6],[10,-6],[-11,3],[11,3],[-8,10],[8,10]].forEach(([x,z],i)=>{const col=[0xc8452f,0xe0b43a,0x2f7a4a,0x2c5aa0][i%4];bx(3.2,1.1,1.5,TIM,x,0,pz+z,true);bx(4,.18,2.4,col,x,2.8,pz+z);
+     bx(.2,2.8,.2,TIM,x-1.8,0,pz+z-.9);bx(.2,2.8,.2,TIM,x+1.8,0,pz+z-.9);bx(.8,.5,.6,col,x-.8,1.1,pz+z);bx(.8,.5,.6,0xd9b84a,x+.8,1.1,pz+z);});
+   for(const [x,z] of[[-34,92],[34,92],[-34,106],[34,106]]){ // round mud granaries with thatch caps
+     const m=new THREE.Mesh(new THREE.CylinderGeometry(2.3,2.5,3.4,14),lam(A.wall));m.position.set(X+x,1.7,Z+z);scene.add(m);
+     const c=new THREE.Mesh(new THREE.ConeGeometry(3.2,2.6,14),lam(A.thatch));c.position.set(X+x,4.7,Z+z);scene.add(c);colliders.push({x:X+x,z:Z+z,hw:2.5,hd:2.5});}}
+  {const fp=(cx,cz,w,d)=>{for(const z of[-d/2,d/2])for(const y of[.9,1.6])bx(w,.18,.18,TIM,cx,y,cz+z);for(const x of[-w/2,w/2])for(const y of[.9,1.6])bx(.18,.18,d,TIM,cx+x,y,cz);
+     for(let x=-w/2;x<=w/2+.1;x+=5)for(const z of[-d/2,d/2])bx(.35,2,.35,TIM,cx+x,0,cz+z);for(let z=-d/2+5;z<d/2-.1;z+=5)for(const x of[-w/2,w/2])bx(.35,2,.35,TIM,cx+x,0,cz+z);};
+   const horse=(x,z,ax,c)=>{const dx=ax?1:0,dz=ax?0:1;bx(ax?2.7:1.1,1.3,ax?1.1:2.7,c,x,1.4,z);bx(.6,1.5,.6,c,x+dx*1.45,1.9,z+dz*1.45);bx(ax?1:.5,.5,ax?.5:1,c,x+dx*1.9,3.2,z+dz*1.9);
+     for(const a of[-1,1])for(const b of[-.35,.35])bx(.25,1.4,.25,c,x+dx*a*.95+(ax?0:b),0,z+dz*a*.95+(ax?b:0));bx(.18,1.1,.18,0x2a1c14,x-dx*1.4,1.4,z-dz*1.4);};
+   fp(-72,6,30,22);[[-80,0,1,0x6b4226],[-72,10,0,0x2e2118],[-64,3,1,0xa5693a],[-78,12,0,0xd8cdb8],[-66,12,1,0x7a5230]].forEach(h=>horse(h[0],h[1],h[2],h[3]));
+   bx(12,4,.8,A.wall,-72,0,-22,true);bx(.8,4,8,A.wall,-78,0,-18,true);bx(.8,4,8,A.wall,-66,0,-18,true);roof(14,3.4,A.thatch,X-72,4,Z-18);bx(2,1,1,0xd9b84a,-72,0,-16);bx(2,1,1,0xd9b84a,-70,0,-19);} // horse paddock and thatched stable
+}
 const hero=new THREE.Group();scene.add(hero);
 // rounded shapes for people, horses and wagons; thin details stay crisp, big square side discs become wheels
 
@@ -571,7 +619,7 @@ function makeUnit(c,x,z){
   if(kind==='archer')arm.push([.09,1.7,.09,0x7a5230,0,-1.2,.3],[.03,1.6,.03,0xe8e0d0,0,-1.2,.16]);
   else arm.push([.1,.1,1.3,0xdfe6ee,0,-1.2,.8],[.4,.1,.1,c.trim,0,-1.2,.24]);
   const aR=piece(g,key+'arm'+kind,arm,.67,2.45+up,0);
-  return{g,lL,lR,aR,kind,hp:kind==='cavalry'?45:30,t:0,cd:Math.random()*.5,sw:0,dead:false,dt:0};
+  return{g,lL,lR,aR,kind,hp:kind==='cavalry'?Math.round(45*kpPerk(SEATS.find(z=>z.id===style),'cavHp')):30,t:0,cd:Math.random()*.5,sw:0,dead:false,dt:0};
 }
 // register every swordsman, archer and horseman from the moment they are built (the training ground builds its soldiers at start-up)
 let araAll=[];{const _mk=makeUnit;makeUnit=function(c,x,z){const u=_mk(c,x,z);if(u&&(u.kind==='sword'||u.kind==='cavalry'||u.kind==='archer'))araAll.push(u);return u;};}
@@ -700,7 +748,7 @@ function animalSound(kind,x,z){
     // villager houses, two rows facing the road
     for(const hz of[42,55,68,81])for(const side of[-1,1]){
       const x=side*14,f=-side,w=pick([7,8,9]),d=pick([6,7]),h=pick([4.2,4.8,5.4]);
-      pick(WALL);{const v=['small','thatch','medium'][(w+d)%3],kd=KD[v];HSPOTS.push({v,seat:s,x:X+x,z:Z+hz,rot:f*Math.PI/2});
+      pick(WALL);{const v=['small','thatch','medium'][(w+d)%3],kd=KD[v];if(KPof(s)){const P=KPof(s);add(w+1,h,d+1,pick(P.arch.homes),x,0,hz);add(.2,2.6,1.4,0x3a2418,x+f*(w+1)/2,0,hz);add(.2,1,1.1,0x2a1c14,x-f*(w+1)/2,1.7,hz);roof(Math.max(w,d)+2.4,3.6,P.arch.thatch,X+x,h,Z+hz);}else HSPOTS.push({v,seat:s,x:X+x,z:Z+hz,rot:f*Math.PI/2});
         colliders.push({x:X+x,z:Z+hz,hw:kd.d*KIT_S/2+.3,hd:kd.w*KIT_S/2+.3});}
     }
     // well and woodpile in the gaps between houses
@@ -716,7 +764,7 @@ function animalSound(kind,x,z){
       if(Math.abs(Math.abs(X+fx)-RW)<12&&Z+fz>ZM-7)continue;
       fence(fx,fz);reserved.push({x:X+fx,z:Z+fz,hw:6.5,hd:5.5});
       if(k==='pasture'){for(let i=0,n=3+Math.floor(rnd2()*2);i<n;i++){const sx=fx+(rnd2()-.5)*9,sz=fz+(rnd2()-.5)*7,a=rnd2()<.5;
-          add(a?1.4:.9,1,a?.9:1.4,0xf2efe6,sx,.35,sz);add(.5,.5,.5,0x3a3a3a,sx+(a?.9:0),.8,sz+(a?0:.9));for(const lx of[-.4,.4])for(const lz of[-.3,.3])add(.2,.4,.2,0x3a3a3a,sx+(a?lx:lz*.6),0,sz+(a?lz*.6:lx));}
+          add(a?1.4:.9,1,a?.9:1.4,KPof(s)?0x6b4226:0xf2efe6,sx,.35,sz);add(.5,.5,.5,0x3a3a3a,sx+(a?.9:0),.8,sz+(a?0:.9));for(const lx of[-.4,.4])for(const lz of[-.3,.3])add(.2,.4,.2,0x3a3a3a,sx+(a?lx:lz*.6),0,sz+(a?lz*.6:lx));}
         continue;}
       add(13,.3,11,SOIL,fx,0,fz);
       if(k==='crop'||k==='corn')for(let i=-6;i<=4;i+=2)add(.8,.14,10.4,0x4e3520,fx+i+1,.3,fz); // furrows
@@ -1075,7 +1123,7 @@ document.getElementById('char').addEventListener('click',()=>{if(home)openCreato
 function postGuards(s,c){return[[-5.5,34],[5.5,34],[-5.5,26],[5.5,26]].map(([x,z])=>makeUnit(c,s.cx+x,s.cz+z));}
 function startAt(s,extra){
   const cit=(()=>{try{return !isKing();}catch(e){return false;}})(); // citizens command no army
-  home=s;royal.color.setHex(s.color);royalDark.color.setHex(s.color).multiplyScalar(.55);s.owner='player';if(!cit)s.flag.material.color.setHex(UNI.tunic);
+  COST.cavalry=Math.round(24*kpPerk(s,'cavCost'));if(KPof(s)){capMsg=KPof(s).blurb;capT=9;}home=s;royal.color.setHex(s.color);royalDark.color.setHex(s.color).multiplyScalar(.55);s.owner='player';if(!cit)s.flag.material.color.setHex(UNI.tunic);
   hero.position.set(s.sx,0,s.sz+10);hero.rotation.y=Math.PI;yaw=0; // king faces the keep and the waiting platoon
   if(!cit){for(let i=0;i<12+(extra||0);i++)army.push(makeUnit(UNI,s.sx,s.sz));
   banner(army[0]);}
@@ -1714,8 +1762,8 @@ function newDay(){
   const count=t=>decor.filter(d=>d.type===t).length;
   const horses=army.filter(u=>u.kind==='cavalry').length,upkeep=army.length+horses; // cavalry cost double
   if(ECO&&mem&&isKing())eco.tax=taxLvl();const [,rate,mood]=TAXES[eco.tax];
-  const own=SEATS.filter(q=>q.captured).length,grown=(count('farm')+2+own)*8,need=eco.people+upkeep;
-  const earned=Math.floor(eco.people*rate)+count('stall')*5+count('inn')*2;
+  const own=SEATS.filter(q=>q.captured).length,grown=Math.round((count('farm')+2+own)*8*kpPerk(home,'farm')),need=eco.people+upkeep;
+  const earned=Math.floor(eco.people*rate)+Math.round((count('stall')*5+count('inn')*2)*kpPerk(home,'trade'));
   const hungry=eco.food+grown<need,unpaid=coin+earned<upkeep;
   eco.food=Math.max(0,eco.food+grown-need);if(ECO){if(!isKing())needs.rest=Math.max(0,needs.rest-25);}else coin=Math.max(0,coin+(isKing()?earned-upkeep:citizenPay()));
   eco.loyalty=Math.max(0,Math.min(100,eco.loyalty+mood+(hungry?-15:2)+(unpaid?-10:0)));
@@ -2282,7 +2330,7 @@ setInterval(saveSky,5000);
 let seasonNow=-1,night=0;
 function setSeason(i){
   seasonNow=i;const q=SEASONS[i],g=new THREE.Color(q.grass);
-  ground.material.color.copy(g);for(const [d,c] of discs)d.material.color.copy(g).lerp(c,i===3?.18:.4);
+  ground.material.color.copy(g);for(const [d,c] of discs){if(d.userData.kp)d.material.color.setHex(d.userData.kp);else d.material.color.copy(g).lerp(c,i===3?.18:.4);}
   leafMat.color.setHex(q.leaf);cropMat.color.setHex(q.crop);courtMat.color.setHex(q.court);
   [0xe0526a,0xf2cf82,0xb07ad9].forEach((c,k)=>bloomMats[k].color.setHex(i===3?0xf4f7ff:i===2?[0xa8432a,0xd89a2b,0x8a5a3a][k]:c));
   for(const m of snowCaps)m.visible=i===3;
