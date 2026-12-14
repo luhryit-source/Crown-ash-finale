@@ -926,7 +926,8 @@ function animalSound(kind,x,z){
       colliders.push({x:X+cx,z:Z+cz,hw:FW/2+.5,hd:FD/2+.5});return true;
     }
     // random spots all round the castle, from the kingdom green out to the far fields (the gate, village road and farms are left alone)
-    for(let n=0,got=0;n<500&&got<16;n++){const a=rr()*Math.PI*2,r=48+rr()*92;if(cottage(Math.cos(a)*r,Math.sin(a)*r,Math.floor(rr()*4)))got++;}
+    // fixed seed + rounded spots: every player builds the identical layout
+    for(let n=0,got=0;n<500&&got<16;n++){const a=rr()*Math.PI*2,r=48+rr()*92;if(cottage(Math.round(Math.cos(a)*r*2)/2,Math.round(Math.sin(a)*r*2)/2,Math.floor(rr()*4)))got++;}
 
     const mesh=(key,list,mat)=>{const m=new THREE.Mesh(merged(key,list),mat);scene.add(m);return m;};
     mesh('vilx'+si,B,unitMat);mesh('vilwx'+si,W,winMat);
