@@ -931,7 +931,9 @@ function bellTone(vol){
   const now=performance.now(),dt=Math.min(.05,(now-(bellS.t||now))/1000);bellS.t=now;
   if(bellS.strikes.length&&bellS.strikes[0]<=now){
     bellS.strikes.shift();bellS.dir=-bellS.dir;bellS.vel+=bellS.dir*3.4;
-    const v=Math.max(0,1-Math.hypot(B.x-hero.position.x,B.z-hero.position.z)/420);
+    let v=Math.max(0,1-Math.hypot(B.x-hero.position.x,B.z-hero.position.z)/700);
+    try{if(inside){if(home&&home.id==='ashford')v=Math.max(v,.2);}   // muffled behind the palace walls
+      else{const q=kpAt(hero.position.x,hero.position.z);if(q&&q.id==='ashford')v=Math.max(v,.3);}}catch(e){} // always audible anywhere in Oyo's land
     if(v>.03)bellTone(v);}
   bellS.vel+=(-9*bellS.ang-.35*bellS.vel)*dt;bellS.ang+=bellS.vel*dt;
   B.pv.rotation.x=Math.max(-1,Math.min(1,bellS.ang));
