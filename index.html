@@ -773,10 +773,32 @@ function animalSound(kind,x,z){
     const fence=(x,z)=>{const hw=6.5,hd=5.5;
       add(13,.18,.15,TIM,x,.9,z-hd);add(13,.18,.15,TIM,x,.9,z+hd);add(.15,.18,11,TIM,x-hw,.9,z);add(.15,.18,11,TIM,x+hw,.9,z);
       for(const a of[-hw,0,hw])for(const b of[-hd,hd])add(.35,1.4,.35,TIM,x+a,0,z+b);for(const a of[-hw,hw])add(.35,1.4,.35,TIM,x+a,0,z);};
+    // Oyo plots: raised ridges and yam mounds, maize, guinea corn, leafy beds and gourds behind a two-rail fence
+    const oyoPlot=(k,fx,fz)=>{const R=(a,b)=>a+rnd2()*(b-a),G=[0x3f7a2a,0x548c30,0x6c9c38];
+      add(13,.24,11,0x6e4428,fx,0,fz);
+      for(const b of[-5.5,5.5])add(13,.13,.13,TIM,fx,.45,fz+b);for(const a of[-6.5,6.5])add(.13,.13,11,TIM,fx+a,.45,fz);
+      for(let i=-5.2;i<=5.3;i+=2.6){for(const b of[-5.5,5.5])add(.22,1.15,.22,TIM,fx+i,0,fz+b);}
+      for(let j=-2.75;j<=2.8;j+=2.75)for(const a of[-6.5,6.5])add(.22,1.15,.22,TIM,fx+a,0,fz+j);
+      for(let i=-5;i<=5;i+=2){add(1.1,.2,10,0x4f2e1b,fx+i,.24,fz);
+        for(let j=-4.4;j<=4.5;j+=1.45){const x=fx+i+R(-.15,.15),z=fz+j+R(-.2,.2),g=G[Math.floor(rnd2()*3)];
+          if(k==='crop'){add(.9,.25,.9,0x7a4c2c,x,.4,z);add(.09,1.5,.09,0x8a6a45,x,.6,z); // staked yam vines
+            add(.6,.22,.25,g,x+.1,1,z);add(.25,.22,.6,g,x,1.4,z-.1);add(.45,.3,.45,g,x,1.85,z);}
+          else if(k==='corn'||k==='hay'){const h=R(1.6,2.2),sorg=k==='hay';add(.13,h,.13,0x7d9438,x,.44,z); // maize, or guinea corn
+            add(.95,.08,.2,g,x,h*.45,z);add(.2,.08,.95,g,x,h*.7,z);
+            if(sorg)add(.34,.55,.34,0xa8482a,x,h+.4,z);else{add(.22,.5,.22,0xf2cf4a,x+.18,h*.6,z);add(.1,.4,.1,0xe8d9a0,x,h+.44,z);}}
+          else if(k==='plow'){add(.75,.1,.3,g,x,.44,z);add(.3,.1,.75,g,x,.5,z);add(.22,.3,.22,0x8fbf4a,x,.44,z);if(rnd2()<.25)add(.2,.2,.2,0xc8452f,x+.25,.55,z+.2);}
+        }}
+      if(k==='pasture')for(let i=0;i<4;i++){const x=fx+R(-4.5,4.5),z=fz+R(-3.5,3.5),c=[0x6b4226,0xd8cdb8,0x2e2118][i%3];
+        add(1.4,.8,.7,c,x,.8,z);add(.5,.55,.5,c,x+.85,1.35,z);add(.1,.3,.1,0x2a1c14,x+.95,1.9,z);for(const a of[-.5,.5])for(const b of[-.25,.25])add(.18,.6,.18,0x3a2a22,x+a,.24,z+b);}
+      for(let i=0;i<3;i++){const x=fx+R(-5.6,5.6),z=fz+(rnd2()<.5?-4.9:4.9);add(.75,.5,.75,i?0xd98b2b:0x8a9a3a,x,.24,z);add(.12,.2,.12,0x4a3220,x,.74,z);}
+      add(.8,.9,.8,0x9a5a38,fx-5.8,.24,fz-4.7);add(.5,.25,.5,0x7a4226,fx-5.8,1.14,fz-4.7); // water jar
+      if(rnd2()<.45){add(.18,2.6,.18,TIM,fx+1,.3,fz+1);add(2,.18,.18,TIM,fx+1,2.2,fz+1);add(1,.9,.5,0x2c5aa0,fx+1,1.6,fz+1);add(.55,.55,.55,0xc9a05a,fx+1,2.8,fz+1);add(1.1,.18,1.1,0xcfa84e,fx+1,3.3,fz+1);}
+    };
     for(const fx of[-52,-37,37,52])for(const fz of[42,54,66]){
       const k=pick(['crop','crop','crop','corn','plow','hay','pasture','pasture']);
       if(Math.abs(Math.abs(X+fx)-RW)<12&&Z+fz>ZM-7)continue;
-      fence(fx,fz);reserved.push({x:X+fx,z:Z+fz,hw:6.5,hd:5.5});
+      fence(fx,fz);reserved.push({x:X+fx,z:Z+fz,hw:6.5,hd:5.5});colliders.push({x:X+fx,z:Z+fz,hw:6.3,hd:5.35}); // farmland is not a road
+      if(KPof(s)){oyoPlot(k,fx,fz);plots.push({x:X+fx,z:Z+fz});continue;}
       if(k==='pasture'){for(let i=0,n=3+Math.floor(rnd2()*2);i<n;i++){const sx=fx+(rnd2()-.5)*9,sz=fz+(rnd2()-.5)*7,a=rnd2()<.5;
           add(a?1.4:.9,1,a?.9:1.4,KPof(s)?0x6b4226:0xf2efe6,sx,.35,sz);add(.5,.5,.5,0x3a3a3a,sx+(a?.9:0),.8,sz+(a?0:.9));for(const lx of[-.4,.4])for(const lz of[-.3,.3])add(.2,.4,.2,0x3a3a3a,sx+(a?lx:lz*.6),0,sz+(a?lz*.6:lx));}
         continue;}
@@ -846,7 +868,7 @@ function animalSound(kind,x,z){
       m.scale.setScalar(.95);g.add(m);g.position.set(x,0,z);scene.add(g);
       villagers.push({g,m,kind,x0:X,z0:Z,tx:x,tz:z,wait:rnd2()*3,ph:rnd2()*6,plot:plots.length?pick(plots):null,dir:1});};
     for(let i=0;i<3;i++)spawn('road',X+(i%2?3.2:-3.2),Z+36+i*18,false);
-    for(let i=0;i<4&&plots.length;i++){const p=pick(plots);spawn('field',p.x,p.z,true);}
+    for(let i=0;i<4&&plots.length;i++){const p=pick(plots);spawn('field',p.x+(p.x<X?7.4:-7.4),p.z,true);villagers[villagers.length-1].plot=p;}
   });
 })();
 // ---- Outer districts: watchtowers, a bell tower, tall guild houses and storey houses stand in the open country BESIDE and BEHIND each castle (never in front of the gate) ----
@@ -1066,7 +1088,7 @@ function animVillagers(dt){
     if(d>.4){const m=Math.min(sp*dt,d);q.x+=dx/d*m;q.z+=dz/d*m;v.g.rotation.y=Math.atan2(dx,dz);q.y=Math.abs(Math.sin(vT*7+v.ph))*.12;}
     else{q.y=0;
       if(v.kind==='road'){v.dir=-v.dir;v.tz=v.z0+(v.dir>0?84:36);v.tx=v.g.position.x;v.wait=Math.random()*4;}
-      else{v.tx=v.plot.x+(Math.random()-.5)*10;v.tz=v.plot.z+(Math.random()-.5)*8;v.wait=2+Math.random()*4;}}
+      else{v.tx=v.plot.x+(v.plot.x<v.x0?7.4:-7.4);v.tz=v.plot.z+(Math.random()-.5)*8;v.wait=2+Math.random()*4;}}
   }
 }
 let won=false,fallen=false,home=null,army=[],heroHP=100,swing=0,atkCd=0,capMsg='',capT=0;
@@ -1674,7 +1696,7 @@ function update(dt){
 // ---- kingdom building ----
 const COST={sword:12,archer:15,cavalry:24,tree:4,garden:6,lamp:5,banner:8,fountain:20,statue:30,cottage:18,inn:35,stall:28,farm:22,barracks:50,rug:10,chest:16,shelf:18,candles:8,bed:30,trophy:25,prison:60};
 const NAMES={sword:'3 Swords',archer:'3 Archers',cavalry:'3 Cavalry',tree:'Tree',garden:'Flower Garden',lamp:'Lamp Post',banner:'Banner',fountain:'Fountain',statue:'Statue',cottage:'Cottage',inn:'Inn',stall:'Market',farm:'Farm',barracks:'Barracks',rug:'Rug',chest:'Treasure Chest',shelf:'Bookshelf',candles:'Candelabra',bed:'Bed',trophy:'Trophy',prison:'Prison'};
-const SOLID={cottage:4.5,inn:6,stall:3.5,barracks:6.5,fountain:3,statue:1.5,bed:2.6,shelf:2,chest:1.4,trophy:1,prison:5.5};
+const SOLID={farm:6,cottage:4.5,inn:6,stall:3.5,barracks:6.5,fountain:3,statue:1.5,bed:2.6,shelf:2,chest:1.4,trophy:1,prison:5.5};
 const TRIM={sword:0xcfcfcf,archer:0x67b97a,cavalry:0x4ea8de};
 const LAND=85;
 let coin=80,decor=[],tool=null,carried=null,placeRot=0,incT=0,troopT=0;
@@ -2594,7 +2616,7 @@ function dutyTick(dt){
   dtEl.textContent='Duty '+Math.ceil(d)+'% · '+(st===2?'FINES! Tap to do an errand':st===1?'Slowed. Tap to do an errand':'Errands keep it up');}
 function jbMake(){const r=rxRng(jbN*13+7),R=player.role,h=home;let x,z;
   if(R==='knight'){const a=r()*6.283,d=70+r()*40;x=h.cx+Math.cos(a)*d;z=h.cz+Math.sin(a)*d;}
-  else if(R==='farmer'){x=h.cx+(r()<.5?-1:1)*(37+r()*15);z=h.cz+42+r()*24;}
+  else if(R==='farmer'){x=h.cx+(r()<.5?-1:1)*(60+r()*2);z=h.cz+42+r()*24;}
   else if(R==='ruler'){x=h.cx+(r()-.5)*6;z=h.cz+60;}
   else if(R==='healer'){const q=SEATS[Math.floor(r()*SEATS.length)];x=q.cx+(r()-.5)*6;z=q.cz+60;}
   else{const o=SEATS.filter(q=>q!==h),q=o[Math.floor(r()*o.length)];x=R==='merchant'?q.cx:q.cx+14;z=R==='merchant'?q.cz+46:q.cz+92;}
