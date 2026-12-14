@@ -3370,7 +3370,7 @@ try{const NN=[[rxEl,'Relic'],[jbEl,'Errand'],[cvEl,'Caravan'],[wrEl,'Wraiths'],[
 }catch(e){}
 
 // ---- Realistic warriors: Ara 3D Gen Maasai model (embedded, ~1 MB, 12.7k tris) replaces the blocky swordsmen nearest the hero; everyone else (and the king) stays blocky ----
-const ARA_MAX=70,ARA_FULL=6,ARA_FULLD=24,ARA_NEAR=110;let araFar=null;let araErr='';const araDbg=document.createElement('div');araDbg.style.cssText='position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);font:10px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 4px;z-index:50;pointer-events:none;max-width:70vw';document.body.appendChild(araDbg);let araTpl=null,araOn=[],araT=0;
+const ARA_MAX=200,ARA_FULL=6,ARA_FULLD=24,ARA_NEAR=1e9;let araFar=null;let araErr='';const araDbg=document.createElement('div');araDbg.style.cssText='position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);font:10px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 4px;z-index:50;pointer-events:none;max-width:70vw';document.body.appendChild(araDbg);let araTpl=null,araOn=[],araT=0;
 function araGo(r,n,ts){const a=r.acts[n];if(!a)return;a.timeScale=ts||1;if(r.cur===a)return;a.reset().fadeIn(.18).play();if(r.cur)r.cur.fadeOut(.18);r.cur=a;}
 function araIn(u,tier){const m=THREE.SkeletonUtils.clone(tier?araFar:araTpl.scene);m.scale.setScalar(1.75);const mix=new THREE.AnimationMixer(m),acts={};
   for(const c of araTpl.anims){const a=mix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}acts[c.name]=a;}
@@ -3388,7 +3388,7 @@ function araTick(dt){if(!araTpl||!araFar){araDbg.textContent='Ara: model not loa
   for(const u of araOn){const r=u.ara,p=u.g.position,v=Math.hypot(p.x-r.last.x,p.z-r.last.z)/Math.max(dt,.001);r.last.copy(p);
     if(r.sw>0)r.sw-=dt;else if(u.sw>0||(u.kind==='sword'&&u.aR&&Math.abs(u.aR.rotation.x)>.9)){r.sw=.9;const a=r.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(r.cur&&r.cur!==a)r.cur.fadeOut(.1);r.cur=a;}}
     if(r.sw<=0){if(u.kind==='cavalry')araGo(r,'Ride horse (trot)',v>.6?Math.min(2,v/6+.4):.001);else if(v>5)araGo(r,'Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)araGo(r,'Walk',Math.max(.7,Math.min(1.6,v/2.6)));else araGo(r,'Sword idle (guard)',1);}
-    r.acc+=dt;if(r.tier?r.acc>=.12:((u.araD||0)<45||r.acc>=.1)){r.mix.update(r.acc);r.acc=0;}}} // far warriors animate at 10 fps to save heat
+    r.acc+=dt;if(r.tier?r.acc>=((u.araD||0)>140?.4:.12):((u.araD||0)<45||r.acc>=.1)){r.mix.update(r.acc);r.acc=0;}}} // far warriors animate at 10 fps to save heat
 (function(){try{
   const el=document.getElementById('ara-glb');if(!el)return;
   const ld=(src,ok)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>{araErr='script blocked: '+src.split('/').pop();dbg(araErr);};document.head.appendChild(sc);};
