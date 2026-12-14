@@ -1996,6 +1996,43 @@ function prGuardSync(){
 function prisonCols(d){if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}
   const r=d.rot||0,cs=Math.round(Math.cos(r)),sn=Math.round(Math.sin(r));
   d.cols=PR_COLS.map(([lx,lz,hw,hd])=>({x:d.x+lx*cs+lz*sn,z:d.z-lx*sn+lz*cs,hw:sn?hd:hw,hd:sn?hw:hd}));for(const c of d.cols)colliders.push(c);}
+// ---- roads: whatever you build or buy gets a dirt road linking it to the realm's road network, for access (walking on a road is faster) and a tidy approach. Roads are worked out from the buildings, so they come back with them on load and go when a building is moved or removed. ----
+const ROAD_TYPES={cottage:1,inn:1,stall:1,farm:1,barracks:1,prison:1,belltower:1,fountain:1,statue:1},ROAD_HW=1.8,ROAD_COL=0xa8956a;
+let ROAD_DEFER=false;
+function roadNet(){const a=ROADS.map(r=>r.slice());for(const q of SEATS)a.push([q.cx,q.cz+28,q.cx,q.cz+90]);return a;}   // the castle forecourt roads count too
+function roadLegBad(x1,z1,x2,z2,d,skip){ // does a straight strip cross a building, a tree, a small decoration or the river?
+  const cx=(x1+x2)/2,cz=(z1+z2)/2,hx=Math.abs(x2-x1)/2+ROAD_HW,hz=Math.abs(z2-z1)/2+ROAD_HW;
+  for(const c of colliders){if(skip.includes(c))continue;if(Math.abs(cx-c.x)<hx+c.hw+.6&&Math.abs(cz-c.z)<hz+c.hd+.6)return true;}
+  for(const t of T)if(Math.abs(cx-t[0])<hx+1.8&&Math.abs(cz-t[1])<hz+1.8)return true;
+  for(const e of decor){if(e===d||SOLID[e.type])continue;if(Math.abs(cx-e.x)<hx+1.6&&Math.abs(cz-e.z)<hz+1.6)return true;}
+  const n=Math.max(1,Math.ceil((Math.abs(x2-x1)+Math.abs(z2-z1))/5));
+  for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,z=z1+(z2-z1)*i/n;if(nearRiver(x,z,ROAD_HW+1))return true;}
+  return false;}
+function unlinkRoad(d){if(d.roadM){for(const m of d.roadM){scene.remove(m);if(m.geometry)m.geometry.dispose();}d.roadM=null;}
+  if(d.roadR){for(const r of d.roadR){const i=RDR.indexOf(r);if(i>=0)RDR.splice(i,1);}d.roadR=null;}}
+function linkRoad(d){
+  unlinkRoad(d);if(!ROAD_TYPES[d.type])return;
+  const S=SOLID[d.type]||4,r=d.rot||0,sn=Math.sin(r),cs=Math.cos(r),off=d.type==='prison'?15:S+1.8;
+  const starts=[[0,off,0],[off,0,22],[-off,0,22],[0,-off,30]];   // the door side first, then the flanks, then the back
+  const segs=roadNet(),skip=[d.col].concat(d.cols||[]).filter(Boolean);let best=null;
+  for(const[lx,lz,pen]of starts){
+    const ax=d.x+lx*cs+lz*sn,az=d.z-lx*sn+lz*cs;
+    if(RDR.some(q=>Math.abs(ax-q.x)<q.hw&&Math.abs(az-q.z)<q.hd)){if(!best||pen<best.cost)best={cost:pen,ax,az,lx,lz,legs:[]};continue;}   // already standing on a road
+    for(const[a,b,c,e]of segs){
+      const px=a===c?a:Math.max(Math.min(a,c),Math.min(Math.max(a,c),ax)),pz=a===c?Math.max(Math.min(b,e),Math.min(Math.max(b,e),az)):b;
+      for(const legs of[[[ax,az,px,az],[px,az,px,pz]],[[ax,az,ax,pz],[ax,pz,px,pz]]]){
+        const ls=legs.filter(l=>Math.abs(l[2]-l[0])+Math.abs(l[3]-l[1])>.5);let len=0,bad=false;
+        for(const l of ls){len+=Math.abs(l[2]-l[0])+Math.abs(l[3]-l[1]);if(len>360||roadLegBad(l[0],l[1],l[2],l[3],d,skip)){bad=true;break;}}
+        if(!bad&&(!best||len+pen<best.cost))best={cost:len+pen,ax,az,lx,lz,legs:ls};}}}
+  if(!best)return;   // boxed in: better no road than a road through someone's house
+  d.roadM=[];d.roadR=[];let k=0;
+  const put=(w,dd,x,z,ry)=>{const m=box(w,.05,dd,ROAD_COL,x,.1+(k++)*.003,z);if(ry)m.rotation.y=ry;d.roadM.push(m);return m;};
+  for(const l of best.legs){const w=Math.abs(l[2]-l[0])+ROAD_HW*2,dd=Math.abs(l[3]-l[1])+ROAD_HW*2,cx=(l[0]+l[2])/2,cz=(l[1]+l[3])/2;
+    put(w,dd,cx,cz);d.roadR.push({x:cx,z:cz,hw:w/2-.2,hd:dd/2-.2});}
+  // the doorstep: from the building's edge out to where the road starts
+  const from=d.type==='prison'?9:S-.5,to=off+ROAD_HW,ln=to-from,mid=(from+to)/2,dl=Math.hypot(best.lx,best.lz)||1,ux=best.lx/dl,uz=best.lz/dl;
+  put(d.type==='prison'?5:2.8,ln,d.x+(ux*mid)*cs+(uz*mid)*sn,d.z-(ux*mid)*sn+(uz*mid)*cs,r+Math.atan2(best.lx,best.lz));
+  for(const q of d.roadR)RDR.push(q);}
 function addDecor(t,x,z,hid,rot){
   if(t==='prison')rot=Math.round((rot||0)/(Math.PI/2))*(Math.PI/2); // the compound turns in quarter turns so its walls stay square
   if(t==='farm')for(const c of RDR)if(Math.abs(x-c.x)<c.hw+6.5&&Math.abs(z-c.z)<c.hd+6.5){if(c.hw<c.hd)x=c.x+(x<c.x?-1:1)*(c.hw+7);else z=c.z+(z<c.z?-1:1)*(c.hd+7);}
@@ -2003,9 +2040,9 @@ function addDecor(t,x,z,hid,rot){
   if(t==='cottage'||t==='inn'){d.hid=hid||++hidSeq;if(d.hid>hidSeq)hidSeq=d.hid;}
   if(t==='prison')prisonCols(d);else if(SOLID[t]){d.col={x,z,hw:SOLID[t],hd:SOLID[t]};colliders.push(d.col);}
   g.traverse(m=>{if(snowCaps.includes(m))m.visible=seasonNow===3;});
-  decor.push(d);return d;
+  decor.push(d);try{if(!ROAD_DEFER)linkRoad(d);}catch(e){console.error('road',e);}return d;
 }
-function removeDecor(d){scene.remove(d.g);for(let i=snowCaps.length-1;i>=0;i--)if(snowCaps[i].parent===d.g)snowCaps.splice(i,1);decor=decor.filter(e=>e!==d);if(d.col)colliders.splice(colliders.indexOf(d.col),1);if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}}
+function removeDecor(d){try{unlinkRoad(d);}catch(e){}scene.remove(d.g);for(let i=snowCaps.length-1;i>=0;i--)if(snowCaps[i].parent===d.g)snowCaps.splice(i,1);decor=decor.filter(e=>e!==d);if(d.col)colliders.splice(colliders.indexOf(d.col),1);if(d.cols)for(const c of d.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1);}}
 function spot(){const h=hero.rotation.y,k=inside?4:(((carried||tool)==='prison')?22:7);return{x:Math.round((hero.position.x+Math.sin(h)*k)/2)*2,z:Math.round((hero.position.z+Math.cos(h)*k)/2)*2};}
 function validSpot(p,t){
   if(!home)return false;if(INDOOR[t])return room!==WARD&&room!==SUMMIT&&inside&&keep===home&&!visitFrom&&Math.abs(p.x-RX())<(room>=10?HS_X-1.8:13)&&Math.abs(p.z-IZ)<(room>=10?HS_Z-1.8:10.5)&&!colliders.some(c=>Math.abs(p.x-c.x)<c.hw+1.6&&Math.abs(p.z-c.z)<c.hd+1.6)&&!decor.some(d=>Math.hypot(d.x-p.x,d.z-p.z)<2.6);const r=Math.hypot(p.x-home.cx,p.z-home.cz);
@@ -2466,8 +2503,10 @@ function loadState(sv){
   resetWorld();pick.style.display='none';ownHorse=!!sv.horse;startAt(hs,sv.extra||0);player=Object.assign({name:'',role:'ruler',gender:'m',hair:0x4a2c1a,tunic:null,title:''},sv.char||{});applyChar();coin=ECO?coin:(sv.coin||0);bag=Object.assign({fish:0,grain:0,iron:0,wine:0,wool:0},sv.bag);pc=sv.pc||null;won=!!sv.won;eco=Object.assign(freshEco(),sv.eco);
   (sv.kinds||[]).forEach((k,i)=>{const u=army[i];if(!u||k==='sword'||!KINDS[k])return;scene.remove(u.g);army[i]=makeUnit({tunic:UNI.tunic,trim:KINDS[k]},u.g.position.x,u.g.position.z);if(i===0)banner(army[0]);});
   for(const id of sv.captured||[]){const c=SEATS.find(q=>q.id===id);if(c&&c!==hs){c.captured=true;c.owner='player';c.flag.material.color.setHex(UNI.tunic);for(const u of c.foes)scene.remove(u.g);c.foes=[];c.guards=postGuards(c,UNI);}}
-  decorKeep=[];for(const d of sv.decor||[]){if(!d)continue;let ok=false;if(COST[d.t])try{addDecor(d.t,d.x,d.z,d.h,d.r);ok=true;}catch(e){console.error('restore',d.t,e);}if(!ok)decorKeep.push({t:d.t,x:d.x,z:d.z,h:d.h,r:d.r});}
-  for(const d of sv.imp||[]){const p=nearSpot(d.t,hs.cx+d.dx,hs.cz+d.dz);if(p)addDecor(d.t,p.x,p.z);}
+  ROAD_DEFER=true;try{decorKeep=[];for(const d of sv.decor||[]){if(!d)continue;let ok=false;if(COST[d.t])try{addDecor(d.t,d.x,d.z,d.h,d.r);ok=true;}catch(e){console.error('restore',d.t,e);}if(!ok)decorKeep.push({t:d.t,x:d.x,z:d.z,h:d.h,r:d.r});}
+  for(const d of sv.imp||[]){try{const p=nearSpot(d.t,hs.cx+d.dx,hs.cz+d.dz);if(p)addDecor(d.t,p.x,p.z);}catch(e){console.error('import',e);}}
+  }finally{ROAD_DEFER=false;}
+  for(const d of decor)try{linkRoad(d);}catch(e){console.error('road',e);}
   save();return true;
 }
 function doImport(txt){
