@@ -937,12 +937,15 @@ vb.addEventListener('click',()=>{firstPerson=!firstPerson;vb.textContent=firstPe
 function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
 function collide(p,isHero){
-  const R=0.8;
-  for(const c of colliders){
-    const nx=Math.max(c.x-c.hw,Math.min(p.x,c.x+c.hw)),nz=Math.max(c.z-c.hd,Math.min(p.z,c.z+c.hd));
-    const dx=p.x-nx,dz=p.z-nz,d=Math.hypot(dx,dz);
-    if(d<R){if(d===0){p.x=c.x+c.hw+R;continue;}p.x=nx+dx/d*R;p.z=nz+dz/d*R;}
-  }
+  const push=(q,R)=>{for(const c of colliders){
+    const nx=Math.max(c.x-c.hw,Math.min(q.x,c.x+c.hw)),nz=Math.max(c.z-c.hd,Math.min(q.z,c.z+c.hd));
+    const dx=q.x-nx,dz=q.z-nz,d=Math.hypot(dx,dz);
+    if(d<R){if(d===0){q.x=c.x+c.hw+R;continue;}q.x=nx+dx/d*R;q.z=nz+dz/d*R;}
+  }};
+  if(isHero&&mounted&&!inside){ // a horse is long: test its head, middle and rump so none of it enters a wall
+    const fx=Math.sin(hero.rotation.y),fz=Math.cos(hero.rotation.y);
+    for(const o of[1.5,.4,-.9]){const q={x:p.x+fx*o,z:p.z+fz*o},ox=q.x,oz=q.z;push(q,.85);p.x+=q.x-ox;p.z+=q.z-oz;}
+  }else push(p,0.8);
   if(isHero&&inside){const bx=room>=10?HS_X-1.2:14.2,bz=room>=10?HS_Z-1.2:11.8;p.x=Math.max(RX()-bx,Math.min(RX()+bx,p.x));p.z=Math.max(IZ-bz,Math.min(IZ+bz,p.z));}
   else{p.x=Math.max(WORLD.x0+10,Math.min(WORLD.x1-10,p.x));p.z=Math.max(WORLD.z0+15,Math.min(WORLD.z1-8,p.z));}
 }
@@ -3441,10 +3444,8 @@ let horseTpl=null;
       gltf.scene.traverse(o=>{if(!o.isMesh)return;const old=o.material;o.material=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,side:old.side});o.frustumCulled=false;});
       horseTpl={scene:gltf.scene,anims:gltf.animations};}catch(e){dbg('Horse setup: '+e.message);}},e=>dbg('Horse parse: '+(e&&e.message||e)));
   }catch(e){dbg('Horse load: '+e.message);}},200);})();
-// the king's royal horse: same scale as the king, saddle cloth in your kingdom colour with gold trim
+// the king's royal horse (bare-back, no saddle)
 function horseMake(g){const h=THREE.SkeletonUtils.clone(horseTpl.scene);h.scale.setScalar(HORSE_S);
-  const cl=new THREE.Mesh(new THREE.BoxGeometry(.6,.04,.66),new THREE.MeshLambertMaterial({color:home?home.color:0x7a5f2c})),tr=new THREE.Mesh(new THREE.BoxGeometry(.63,.02,.69),new THREE.MeshLambertMaterial({color:0xf2c24e,emissive:0x4a3600}));
-  cl.position.set(0,1.6,.12);tr.position.set(0,1.58,.12);h.add(cl,tr);
   const mix=new THREE.AnimationMixer(h),acts={};for(const c of horseTpl.anims)acts[c.name]=mix.clipAction(c);if(acts.Idle)acts.Idle.play();g.add(h);return{mix,acts};}
 
 // ---- Wildlife: deer herds roam the open country. They graze, bolt when you come close, and can be hunted for venison (best on horseback) ----
