@@ -913,7 +913,7 @@ function animalSound(kind,x,z){
 })();
 // ---- Oyo bell tower: the great bell swings and tolls whenever war, battle or a capture shakes the realm ----
 const bellS={ang:0,vel:0,strikes:[],dir:1,t:0};
-function bellRing(n){try{if(!window.OYO_BELL||bellS.strikes.length)return;const now=performance.now();for(let i=0;i<(n||6);i++)bellS.strikes.push(now+i*1100);}catch(e){}}
+function bellRing(n){try{pbRing(n);}catch(e){}try{if(!window.OYO_BELL||bellS.strikes.length)return;const now=performance.now();for(let i=0;i<(n||6);i++)bellS.strikes.push(now+i*1100);}catch(e){}}
 function bellTone(vol){
   try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
     const t=AC.currentTime+.01,out=AC.createGain();out.gain.value=.38*vol;out.connect(AC.destination);
@@ -1829,9 +1829,9 @@ function update(dt){
   econ(dt);const as=actState();actEl.textContent=as[0];actEl.disabled=as[1];document.getElementById('coin').textContent='Coin '+Math.floor(coin)+', food '+eco.food;
 }
 // ---- kingdom building ----
-const COST={sword:12,archer:15,cavalry:24,tree:4,garden:6,lamp:5,banner:8,fountain:20,statue:30,cottage:18,inn:35,stall:28,farm:22,barracks:50,rug:10,chest:16,shelf:18,candles:8,bed:30,trophy:25,prison:60};
-const NAMES={sword:'3 Swords',archer:'3 Archers',cavalry:'3 Cavalry',tree:'Tree',garden:'Flower Garden',lamp:'Lamp Post',banner:'Banner',fountain:'Fountain',statue:'Statue',cottage:'Cottage',inn:'Inn',stall:'Market',farm:'Farm',barracks:'Barracks',rug:'Rug',chest:'Treasure Chest',shelf:'Bookshelf',candles:'Candelabra',bed:'Bed',trophy:'Trophy',prison:'Prison compound'};
-const SOLID={farm:6,cottage:4.5,inn:6,stall:3.5,barracks:6.5,fountain:3,statue:1.5,bed:2.6,shelf:2,chest:1.4,trophy:1,prison:14};
+const COST={sword:12,archer:15,cavalry:24,tree:4,garden:6,lamp:5,banner:8,fountain:20,statue:30,cottage:18,inn:35,stall:28,farm:22,barracks:50,rug:10,chest:16,shelf:18,candles:8,bed:30,trophy:25,prison:60,belltower:55};
+const NAMES={sword:'3 Swords',archer:'3 Archers',cavalry:'3 Cavalry',tree:'Tree',garden:'Flower Garden',lamp:'Lamp Post',banner:'Banner',fountain:'Fountain',statue:'Statue',cottage:'Cottage',inn:'Inn',stall:'Market',farm:'Farm',barracks:'Barracks',rug:'Rug',chest:'Treasure Chest',shelf:'Bookshelf',candles:'Candelabra',bed:'Bed',trophy:'Trophy',prison:'Prison compound',belltower:'Bell Tower'};
+const SOLID={farm:6,cottage:4.5,inn:6,stall:3.5,barracks:6.5,fountain:3,statue:1.5,bed:2.6,shelf:2,chest:1.4,trophy:1,prison:14,belltower:4.6};
 const TRIM={sword:0xcfcfcf,archer:0x67b97a,cavalry:0x4ea8de};
 const LAND=85;
 let coin=80,decor=[],tool=null,carried=null,placeRot=0,incT=0,troopT=0;
@@ -1944,6 +1944,29 @@ function model(t){
     mk(wl,1,2.8,1,ST,2,3.8,-1);mk(wl,.3,2.3,1.4,0x3a2a22,3.55,0,0);pane(wl,1.3,1.1,-1.8,2,2.55);pane(wl,1.3,1.1,0,2,2.55);
     mk(g,.3,2.2,.3,OAK,-7.5,0,1.5);mk(g,.3,2.2,.3,OAK,-5.3,0,1.5);mk(g,2.5,.35,.3,OAK,-6.4,1.5,1.5);mk(g,2.5,.35,.3,OAK,-6.4,1,1.5); // pillory in the yard
     break;}
+  case'belltower':{const ST=0x8d8782,PL=0x6f6a64,TM=0x5a3d26,IV=0xd9c6a0,DK=0x3a2a22,CL=0xf4efe0,HD=0x2a1a10;
+    // a square stone bell tower: clock faces, slit windows, an open belfry with a real swinging bell, a red pyramid roof and a pennant. The door faces +z.
+    const slit=(x,y,z,alongZ)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(alongZ?.8:.15,2.4,alongZ?.15:.8),winMat);m.position.set(x,y,z);g.add(m);};
+    mk(g,8.4,.9,8.4,PL,0,0,0);mk(g,7,22,7,ST,0,.9,0);
+    for(const y of[6,12,18])mk(g,7.35,.35,7.35,PL,0,y,0);
+    for(const s of[-1,1]){
+      for(const y of[8.5,12.5,21]){slit(0,y,s*3.55,true);slit(s*3.55,y,0,false);}
+      mk(g,3.4,3.4,.3,CL,0,16,s*3.6);mk(g,.2,1.3,.12,HD,0,17.7,s*3.8);mk(g,1,.2,.12,HD,.4,17.6,s*3.8);       // clock faces on all four sides
+      mk(g,.3,3.4,3.4,CL,s*3.6,16,0);mk(g,.12,1.3,.2,HD,s*3.8,17.7,0);mk(g,.12,.2,1,HD,s*3.8,17.6,.4);}
+    mk(g,1.8,3.2,.3,DK,0,.9,3.55);mk(g,.35,3.5,.4,IV,-1.1,.9,3.6);mk(g,.35,3.5,.4,IV,1.1,.9,3.6);mk(g,2.7,.4,.4,IV,0,4.3,3.6); // door with an ivory surround
+    for(const e of[-1,1]){mk(g,.3,3.9,.3,0x3a3a3a,e*2.6,0,4.6);lantern(g,e*2.6,4.4,4.6,4);}                           // a lantern each side of the door
+    mk(g,8.4,.9,8.4,PL,0,22.9,0);                                                                                      // gallery floor
+    for(const a of[-1,1])for(const b of[-1,1])mk(g,1.2,5.2,1.2,ST,a*3.1,23.8,b*3.1);                                  // belfry pillars
+    mk(g,6.4,.4,.4,TM,0,27.4,0);                                                                                       // the beam the bell hangs from
+    const pv=new THREE.Group();pv.position.set(0,27.4,0);g.add(pv);
+    const bl=new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.3,0],[.34,-.35],[.5,-1],[.75,-1.8],[1.15,-2.5],[1.25,-2.6]].map(q=>new THREE.Vector2(q[0],q[1])),20),new THREE.MeshLambertMaterial({color:0xd4a853,emissive:0x3a2a08,side:THREE.DoubleSide}));
+    bl.position.y=-.2;pv.add(bl);
+    const cp=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshLambertMaterial({color:0x4a3a2a}));cp.position.y=-2.85;pv.add(cp);
+    g.userData.bell=pv;                                                                                                // the swing and toll code drives this pivot
+    const hl=new THREE.Sprite(haloMat);hl.scale.set(10,10,1);hl.position.set(0,26,0);g.add(hl);                         // a warm glow in the belfry
+    mk(g,8.4,.7,8.4,PL,0,29,0);cone(g,6.5,10,0xa6382b,0,29.7,0);snowCap(g,8.3,10,0,29.7,0);
+    mk(g,.3,4,.3,TM,0,39.5,0);mk(g,2.4,1.3,.12,0xe0742f,1.35,41.7,0);                                                  // finial and pennant
+    break;}
   case'trophy':{cyl(g,.8,1,1.2,0x6a645f,0,0,0);cyl(g,.45,.55,.2,0xf2cf82,0,1.2,0);cyl(g,.12,.18,.7,0xf2cf82,0,1.4,0);cyl(g,.75,.25,1,0xf2cf82,0,2.1,0);
     for(const x of[-.75,.75]){const r=new THREE.Mesh(new THREE.TorusGeometry(.3,.07,8,16),new THREE.MeshLambertMaterial({color:0xf2cf82}));r.position.set(x,2.7,0);g.add(r);}break;}
   }
@@ -1987,6 +2010,19 @@ function validSpot(p,t){
   return true;
 }
 function nearDecor(){let b=null,bd=10;for(const d of decor){const k=Math.hypot(d.x-hero.position.x,d.z-hero.position.z)-(d.type==='prison'?8:0);if(k<bd){bd=k;b=d;}}return b;}
+// ---- player bell towers: each bell swings and tolls with the realm's alarms (war, battle, capture) and rings on demand ----
+function pbTowers(){return decor.filter(d=>d.type==='belltower'&&d.g&&d.g.userData.bell);}
+function pbBusy(d){return !!(d&&d.bs&&d.bs.strikes.length);}
+function pbNear(){let b=null,bd=9;for(const d of pbTowers()){const k=Math.hypot(d.x-hero.position.x,d.z-hero.position.z);if(k<bd){bd=k;b=d;}}return b;}
+function pbRing(n,only){const now=performance.now();for(const d of(only?[only]:pbTowers())){const S=d.bs||(d.bs={ang:0,vel:0,strikes:[],dir:1,t:0});if(S.strikes.length)continue;for(let i=0;i<(n||6);i++)S.strikes.push(now+i*1100);}}
+(function pbLoop(){requestAnimationFrame(pbLoop);try{
+  const now=performance.now();
+  for(const d of decor){if(d.type!=='belltower'||!d.g||!d.g.userData.bell)continue;
+    const S=d.bs||(d.bs={ang:0,vel:0,strikes:[],dir:1,t:0}),dt=Math.min(.05,(now-(S.t||now))/1000);S.t=now;
+    if(S.strikes.length&&S.strikes[0]<=now){S.strikes.shift();S.dir=-S.dir;S.vel+=S.dir*3.4;
+      bellTone(Math.max(.2,1-Math.hypot(d.x-hero.position.x,d.z-hero.position.z)/700));}
+    S.vel+=(-9*S.ang-.35*S.vel)*dt;S.ang+=S.vel*dt;d.g.userData.bell.rotation.x=Math.max(-1,Math.min(1,S.ang));}
+}catch(e){}})();
 function save(){try{localStorage.setItem('crown-ash-3d',JSON.stringify({who:uid,needs,won,home:home&&home.id,coin,extra:army.length-12,eco,char:player,kinds:army.map(u=>u.kind),captured:SEATS.filter(s=>s.captured).map(s=>s.id),decor:decor.map(d=>({t:d.type,x:d.x,z:d.z,h:d.hid,r:d.rot||0})),car:carSave(),r:rankTag(),horse:ownHorse?1:0,bag,pc}));}catch(e){}}
 function rankTag(){try{return isKing()?'k':'c';}catch(e){return 'k';}}
 setInterval(save,5000);
@@ -2002,12 +2038,13 @@ function newDay(){
   const earned=Math.floor(eco.people*rate)+Math.round((count('stall')*5+count('inn')*2)*kpPerk(home,'trade'));
   const hungry=eco.food+grown<need,unpaid=coin+earned<upkeep;
   eco.food=Math.max(0,eco.food+grown-need);if(ECO){if(!isKing())needs.rest=Math.max(0,needs.rest-25);}else coin=Math.max(0,coin+(isKing()?earned-upkeep:citizenPay()));
-  eco.loyalty=Math.max(0,Math.min(100,eco.loyalty+mood+(hungry?-15:2)+(unpaid?-10:0)));
+  eco.loyalty=Math.max(0,Math.min(100,eco.loyalty+mood+(hungry?-15:2)+(unpaid?-10:0)+(isKing()?Math.min(3,count('belltower')):0)));
   const room=10+count('cottage')*4+own*4;let news='';
   if((hungry||unpaid)&&army.length>4){scene.remove(army.pop().g);news=' A soldier deserted.';}
   if(eco.loyalty<30&&eco.people>0){eco.people--;news+=' A villager left.';}
   else if(!hungry&&eco.people<room){eco.people++;news+=' A newcomer settled.';}
   eco.report='Day '+eco.day+': '+(ECO?'':'earned '+earned+' coin, paid '+upkeep+' wages; ')+'grew '+grown+' food, ate '+need+'.'+(hungry?' People went hungry.':'')+(unpaid?' Wages went unpaid.':'')+news;
+  {const bt=isKing()?Math.min(3,count('belltower')):0;if(bt){earn(bt*4,'trade');eco.report+=' Bell tithe: +'+bt*4+' coin, +'+bt+' loyalty.';}}
   {const n=dpAllies.size;if(n){earn(n*8,'trade');eco.report+=' Alliance trade: +'+n*8+' coin.';}}eco.day++;capMsg=eco.report;capT=8;save();
 }
 function econ(dt){
@@ -2040,6 +2077,7 @@ function actState(){
   if(ntNear())return['Catch thief',false];
   if(hpNear())return['Enter Royal Infirmary',false];
   if(sumNear())return['Enter Summit Hall',false];
+  if(!tool&&!carried){const bt=pbNear();if(bt)return[pbBusy(bt)?'Bell is tolling...':'Ring the bell',pbBusy(bt)];}
   if(!tool&&!carried){const wt=warTarget();if(wt)return['Declare war on '+wt.name,false];if(SEATS.some(q=>q.war===1))return['Enemy is forming ranks...',true];}
   if(!tool&&!carried){const h=nearCottage();if(h)return['Enter your '+(h.type==='inn'?'inn':'house'),false];}
   if(!tool&&!carried&&nearDoor())return['Enter castle',false];
@@ -2069,6 +2107,7 @@ actEl.addEventListener('click',()=>{
   if(ntNear()){ntCatch();return;}
   if(hpNear()){transition(()=>wardIn(false));return;}
   if(sumNear()){transition(()=>sumIn());return;}
+  if(!tool&&!carried){const bt=pbNear();if(bt){if(!pbBusy(bt)){pbRing(3,bt);capMsg='The bell tolls over your kingdom.';capT=4;}return;}}
   if(!tool&&!carried){const wt=warTarget();if(wt){declareWar(wt);return;}}
   if(!tool&&!carried){const h=nearCottage();if(h){enterHouse(h);return;}}
   if(!tool&&!carried&&nearDoor()){enterCastle();return;}
@@ -2453,7 +2492,7 @@ function buildShop(){
   const tr=document.createElement('div');tr.className='row';tr.appendChild(tb);if(isKing())shopEl.appendChild(tr);
   window.syncTaxLabel=()=>{tl();tr.style.display=(!ECO||isKing())?'':'none';};
   if(isKing()){sec('Fighters, '+Math.floor(coin)+' coin',['sword','archer','cavalry']);
-  sec('Build on your lands',['tree','garden','lamp','banner','fountain','statue','cottage','inn','stall','farm','barracks']);}
+  sec('Build on your lands',['tree','garden','lamp','banner','fountain','statue','cottage','inn','stall','farm','barracks','belltower']);}
   else sec('Decorate your plot, '+Math.floor(coin)+' coin',['tree','garden','lamp']);
   sec('Furnish your keep or house (stand inside first)',['rug','chest','shelf','candles','bed','trophy']);
   if(isKing())sec('Justice',['prison']);
@@ -2508,9 +2547,9 @@ function worldMarks(g,X,Z,r,big){try{
   if(big){g.textAlign='center';g.font='bold 12px Georgia';g.lineWidth=3;g.strokeStyle='rgba(20,16,14,.85)';g.fillStyle='#fff';}
   const sq=(x,z,c,s)=>{g.fillStyle=c;g.strokeStyle=ink;g.lineWidth=big?2:1;g.fillRect(x-s,z-s,s*2,s*2);g.strokeRect(x-s,z-s,s*2,s*2);};
   // buildings and monuments (trees, gardens, lamps and banners are left off: they would only clutter the map)
-  const BC={cottage:'#c98a5a',inn:'#e8a860',stall:'#e0b030',farm:'#7cd45a',barracks:'#9aa0b0',prison:'#6a6a72',fountain:'#6ac0e8',statue:'#d8d0c0'};
+  const BC={cottage:'#c98a5a',inn:'#e8a860',stall:'#e0b030',farm:'#7cd45a',barracks:'#9aa0b0',belltower:'#d4a853',prison:'#6a6a72',fountain:'#6ac0e8',statue:'#d8d0c0'};
   for(const d of decor){const c=BC[d.type];if(!c||Math.abs(d.x)>2000||(!big&&(X(d.x)<-3||X(d.x)>W+3||Z(d.z)<-3||Z(d.z)>H+3)))continue;sq(px(d.x),pz(d.z),c,big?5:2.2);
-    if(big&&(d.type==='inn'||d.type==='prison')){g.fillStyle='#fff';g.strokeStyle='rgba(20,16,14,.85)';g.lineWidth=3;lab(d.type==='inn'?'Inn':'Prison',px(d.x),pz(d.z)+17);}}
+    if(big&&(d.type==='inn'||d.type==='prison'||d.type==='belltower')){g.fillStyle='#fff';g.strokeStyle='rgba(20,16,14,.85)';g.lineWidth=3;lab(d.type==='inn'?'Inn':d.type==='belltower'?'Bell tower':'Prison',px(d.x),pz(d.z)+17);}}
   // citizens' market stalls
   try{for(const s of stList){if(!big&&(X(s.x)<-3||X(s.x)>W+3||Z(s.z)<-3||Z(s.z)>H+3))continue;const x=px(s.x),z=pz(s.z),k=big?6:3;g.fillStyle='#ffcf5a';g.strokeStyle=ink;g.lineWidth=big?2:1;g.beginPath();g.moveTo(x,z-k);g.lineTo(x+k,z);g.lineTo(x,z+k);g.lineTo(x-k,z);g.closePath();g.fill();g.stroke();
     if(big){g.fillStyle='#fff';g.strokeStyle='rgba(20,16,14,.85)';g.lineWidth=3;lab('Stall',x,z+17);}}}catch(e){}
