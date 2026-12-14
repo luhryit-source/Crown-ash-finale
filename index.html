@@ -2891,7 +2891,7 @@ function trainTick(dt){
 let tut=0,tutStart=null,tutJobs=0,tutShown=-1;
 try{tut=Number(localStorage.getItem('ca_tut'))||0;}catch(e){}
 const tutBox=document.createElement('div');tutBox.id='tutbox';tutBox.style.cssText='position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);width:min(230px,58vw);background:rgba(34,28,26,.94);border:2px solid #f2cf82;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35;color:#fff;z-index:3;display:none';document.body.appendChild(tutBox);
-{const st=document.createElement('style');st.textContent='body.tut #dec,body.tut #feed{display:none!important}#feed{bottom:calc(env(safe-area-inset-bottom,0px) + 240px)!important}';document.head.appendChild(st);}
+{const st=document.createElement('style');st.textContent='body.tut #dec,body.tut #feed{display:none!important}body #feed{bottom:calc(env(safe-area-inset-bottom,0px) + 240px)!important}';document.head.appendChild(st);}
 const tutText=document.createElement('div');tutBox.appendChild(tutText);
 const tutGo=(x,z,name)=>{nav={name,get:()=>({x,z})};};
 const tutDist=(x,z)=>inside?1e9:Math.hypot(hero.position.x-x,hero.position.z-z);
