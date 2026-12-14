@@ -316,6 +316,18 @@ function lantern(p,x,y,z,size){const f=new THREE.Mesh(new THREE.BoxGeometry(.8,1
 function pane(p,w,h,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.15),winMat);m.position.set(x,y,z);p.add(m);}
 // seasonal materials
 const lam=c=>new THREE.MeshLambertMaterial({color:c});
+// Oyo pavement: sandy herringbone brick inside terracotta borders with ivory diamonds; w,d = size of the floor, one panel every 8 units
+function oyoPave(w,d){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  g.fillStyle='#8a5a3a';g.fillRect(0,0,256,256);
+  const tones=['#dcb67a','#d2a66a','#e3c28a','#c99a62'];
+  for(let y=0;y<256;y+=16)for(let x=0;x<256;x+=32){const flat=((x/32+y/16)&1)===0;
+    for(let i=0;i<2;i++){g.fillStyle=tones[(x/32*3+y/16*5+i)%4];if(flat)g.fillRect(x+1,y+i*8+1,30,6);else g.fillRect(x+i*16+1,y+1,14,14);}}
+  g.fillStyle='#b4603c';g.fillRect(0,0,256,18);g.fillRect(0,0,18,256);
+  const gem=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r,y);g.lineTo(x,y+r);g.lineTo(x-r,y);g.fill();};
+  for(let k=41;k<256;k+=32){gem(k,9,7,'#f3e2bd');gem(9,k,7,'#f3e2bd');}
+  gem(9,9,9,'#2f4a7a');gem(137,137,30,'#b4603c');gem(137,137,21,'#f3e2bd');gem(137,137,11,'#2f4a7a');
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(w/8,d/8);t.anisotropy=4;
+  return new THREE.MeshLambertMaterial({map:t});}
 const leafMat=lam(0x2f6a3a),cropMat=lam(0x4fa13a),snowMat=lam(0xf4f7ff),courtMat=lam(0xa89f86),bloomMats=[lam(0xe0526a),lam(0xf2cf82),lam(0xb07ad9)],discs=[],snowCaps=[];
 function snowCap(p,w,h,x,y,z){const g=new THREE.ConeGeometry(w*.78*.5,h*.5,4);g.rotateY(Math.PI/4);
   const m=new THREE.Mesh(g,snowMat);m.position.set(x,y+h*.75+.08,z);m.visible=false;p.add(m);snowCaps.push(m);}
@@ -361,7 +373,7 @@ for(const s of SEATS){
   const X=s.cx,Z=s.cz;
   const d=new THREE.Mesh(new THREE.CylinderGeometry(95,95,.1,28),new THREE.MeshLambertMaterial({color:GRASS.clone().lerp(new THREE.Color(s.color),.4)}));
   d.position.set(X,.05,Z);if(KPof(s)){d.userData.kp=KPof(s).biome.disc;d.material.color.setHex(d.userData.kp);}scene.add(d);discs.push([d,new THREE.Color(s.color)]);
-  box(80,.15,60,0xa89f86,X,0,Z).material=KPof(s)?lam(KPof(s).arch.floor):courtMat;
+  box(80,.15,60,0xa89f86,X,0,Z).material=KPof(s)?oyoPave(80,60):courtMat;
   const stone=KPof(s)?KPof(s).arch.wall:new THREE.Color(0x8d8782).lerp(new THREE.Color(s.color),.25).getHex();
   const wall=(w,dd,x,z)=>{box(w,8,dd,stone,X+x,0,Z+z,true);const L=w>dd?w:dd,n=Math.floor(L/6);
     for(let i=0;i<(KPof(s)?0:n);i++){const o=-L/2+3+i*6;MER.push(w>dd?[X+x+o,8,Z+z]:[X+x,8,Z+z+o]);}};
@@ -489,11 +501,11 @@ for(const s of SEATS){const P=KPof(s);if(!P)continue;
      for(let j=0;j<4&&n<120;j++){const r=j?big*(.35+R()*.4):big,a=R()*6.28,d=j?big*(.7+R()*.6):0;o.position.set(x+Math.cos(a)*d,r*.25,z+Math.sin(a)*d);o.rotation.set(R()*3,R()*3,R()*3);o.scale.set(r,r*(.6+R()*.3),r);o.updateMatrix();m.setMatrixAt(n++,o.matrix);}}
    m.count=n;m.frustumCulled=false;scene.add(m);}
   const acacia=(x,z,k)=>{for(const [g,mt] of[[acWood,barkMat],[acLeaf,acMat]]){const q=new THREE.Mesh(g,mt);q.position.set(X+x,0,Z+z);q.scale.setScalar(k);scene.add(q);}colliders.push({x:X+x,z:Z+z,hw:1,hd:1});};
-  bx(36,.4,24,A.floor,0,0,-2);acacia(31,8,1.4); // broad palace court: raised earthen terrace and a shade tree
-  {const pz=98,pl=new THREE.Mesh(new THREE.CylinderGeometry(15,15,.16,32),lam(A.floor)); // great community square where the village road meets the highway
+  bx(36,.4,24,A.floor,0,0,-2).material=oyoPave(36,24);acacia(31,8,1.4); // broad palace court: raised earthen terrace and a shade tree
+  {const pz=98,pl=new THREE.Mesh(new THREE.CylinderGeometry(15,15,.16,32),oyoPave(30,30)); // great community square where the village road meets the highway
    pl.position.set(X,.08,Z+pz);pl.receiveShadow=true;scene.add(pl);
    const rim=new THREE.Mesh(new THREE.TorusGeometry(15,.25,6,40),lam(A.wall));rim.rotation.x=Math.PI/2;rim.position.set(X,.2,Z+pz);scene.add(rim);
-   const da=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.4,.4,20),lam(A.wall));da.position.set(X,.2,Z+pz);scene.add(da);acacia(0,pz,1.7);
+   const da=new THREE.Mesh(new THREE.CylinderGeometry(4.2,4.4,.4,20),lam(A.wall));da.position.set(X-22,.2,Z+pz);scene.add(da);acacia(-22,pz,1.5); // shade tree stands beside the square, leaving the way to the gate open
    [[-10,-6],[10,-6],[-11,3],[11,3],[-8,10],[8,10]].forEach(([x,z],i)=>{const col=[0xc8452f,0xe0b43a,0x2f7a4a,0x2c5aa0][i%4];bx(3.2,1.1,1.5,TIM,x,0,pz+z,true);bx(4,.18,2.4,col,x,2.8,pz+z);
      bx(.2,2.8,.2,TIM,x-1.8,0,pz+z-.9);bx(.2,2.8,.2,TIM,x+1.8,0,pz+z-.9);bx(.8,.5,.6,col,x-.8,1.1,pz+z);bx(.8,.5,.6,0xd9b84a,x+.8,1.1,pz+z);});
    for(const [x,z] of[[-34,92],[34,92],[-34,106],[34,106]]){ // round mud granaries with thatch caps
@@ -3786,7 +3798,7 @@ function horseMake(g){const h=THREE.SkeletonUtils.clone(horseTpl.scene);h.scale.
   const mix=new THREE.AnimationMixer(h),acts={};for(const c of horseTpl.anims)acts[c.name]=mix.clipAction(c);if(acts.Idle)acts.Idle.play();g.add(h);return{mix,acts};}
 
 // ---- Oyo pasture: horses grazing far out west of the castle (the model has no eating clip, so the neck is bent here) ----
-let HERD=null,herdT=0;const NK={y:1.35,z:.5},GRAZE=2.3;
+let HERD=null,herdT=0;const NK={y:1.35,z:.5},GRAZE=1.72,STRETCH=.5,COATS=[0x4a2410,0x6b3a1c,0x8a6238,0x5a5048];
 function herdInit(){HERD=[];const s=SEATS.find(q=>q.id==='ashford');if(!s)return;
   const swells=scene.children.filter(m=>m.userData.swell),ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
   const free=(x,z)=>kpAt(x,z)===s&&!nearRoad(x,z,8)&&!colliders.some(c=>Math.abs(x-c.x)<c.hw+3&&Math.abs(z-c.z)<c.hd+3)&&!OYO_TREES.some(t=>Math.hypot(x-t[0],z-t[1])<5);
@@ -3800,15 +3812,16 @@ function herdInit(){HERD=[];const s=SEATS.find(q=>q.id==='ashford');if(!s)return
       return{a,base,w};});
     ray.set(new THREE.Vector3(x,30,z),down);const hit=ray.intersectObjects(swells)[0];
     g.position.set(x,hit?Math.max(0,hit.point.y):0,z);g.rotation.y=Math.random()*6.28;g.add(m);scene.add(g);
+    const coat=new THREE.Color(COATS[HERD.length%4]);m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.emissive.copy(coat).multiplyScalar(.6);}});
     HERD.push({g,head,tail,necks,hp:head.position.clone(),hr:head.rotation.x,k:-1,ph:Math.random()*30});}}
 function herdPose(h,k){if(Math.abs(k-h.k)<.01)return;h.k=k;const an=GRAZE*k,c=Math.cos(an),sn=Math.sin(an);
-  for(const n of h.necks){n.base.forEach(([x,y,z],i)=>{const b=an*n.w[i],dy=y-NK.y,dz=z-NK.z;n.a.setXYZ(i,x,NK.y+dy*Math.cos(b)-dz*Math.sin(b),NK.z+dy*Math.sin(b)+dz*Math.cos(b));});n.a.needsUpdate=true;}
-  const dy=h.hp.y-NK.y,dz=h.hp.z-NK.z;h.head.position.set(h.hp.x,NK.y+dy*c-dz*sn,NK.z+dy*sn+dz*c);}
+  for(const n of h.necks){n.base.forEach(([x,y,z],i)=>{const b=an*n.w[i],e=Math.max(0,(y-NK.y)*.78+(z-NK.z)*.62)*STRETCH*n.w[i]*k,dy=y-NK.y+e*.78,dz=z-NK.z+e*.62;n.a.setXYZ(i,x,NK.y+dy*Math.cos(b)-dz*Math.sin(b),NK.z+dy*Math.sin(b)+dz*Math.cos(b));});n.a.needsUpdate=true;}
+  const q=1+STRETCH*k,dy=(h.hp.y-NK.y)*q,dz=(h.hp.z-NK.z)*q;h.head.position.set(h.hp.x,NK.y+dy*c-dz*sn,NK.z+dy*sn+dz*c);}
 function herdTick(dt){if(!HERD){if(horseTpl&&typeof OYO_TREES!=='undefined')herdInit();return;}herdT+=dt;const p=hero.position;
   for(const h of HERD){const q=h.g.position,on=!inside&&Math.hypot(q.x-p.x,q.z-p.z)<230;h.g.visible=on;if(!on)continue;
     const t=herdT+h.ph,up=(t%17)>13.5,want=up?0:1; // mostly grazing, now and then a look around
     const k=h.k<0?want:h.k+(want-h.k)*Math.min(1,dt*2.5);herdPose(h,k);
-    h.head.rotation.x=h.hr+k*(1.35+Math.sin(t*5)*.07);if(h.tail)h.tail.rotation.z=Math.sin(t*2.2)*.25;}}
+    h.head.rotation.x=h.hr+k*(.85+Math.sin(t*5)*.07);if(h.tail)h.tail.rotation.z=Math.sin(t*2.2)*.25;}}
 
 // ---- Wildlife: deer herds roam the open country. They graze, bolt when you come close, and can be hunted for venison (best on horseback) ----
 var DEER=null,deerTpl=null;const DEER_S=1.4,DEER_N=14,DEER_HERD=4,DEER_ACTIVE=190;let deerT=0;
