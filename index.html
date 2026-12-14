@@ -2921,6 +2921,50 @@ function tutTick(){
     capMsg=last?'First quest complete! +'+total+' coin. Now follow the Royal Decree to rise in rank.':'Well done! +'+total+' coin.';capT=6;tutSet(tut+1);save();}
 }
 let touchedAt=0;for(const e of['pointerdown','pointermove'])addEventListener(e,()=>{touchedAt=performance.now();},{capture:true,passive:true});
+// ---- village life: builders, traders, fishers and children. One crowd that appears at whichever village you are near ----
+let life=null,lifeT=0;
+function buildLife(q){
+  if(life)scene.remove(life.g);
+  const g=new THREE.Group(),X=q.cx,Z=q.cz,L=[],walls=[],WOOD=0x6a4a2a,PLANK=0xb8905a;scene.add(g);
+  const B=(w,h,d,c,x,y,z)=>{const m=box(w,h,d,c,X+x,y,Z+z);g.add(m);return m;};
+  const P=(job,x,z,ry,o)=>{const m=new THREE.Mesh(villagers[(L.length*3)%villagers.length].m.geometry,unitMat);m.position.set(X+x,0,Z+z);m.rotation.order='YXZ';m.rotation.y=ry||0;m.scale.setScalar(job==='child'?.62:.95);g.add(m);const u=Object.assign({m,job,x:X+x,z:Z+z,o:L.length*.83},o);L.push(u);return u;};
+  // two houses going up: frame, a wall that rises, timber stack
+  for(const[x,z]of[[-24,52],[24,70]]){
+    for(const a of[-3.5,0,3.5])for(const b of[-3,3])B(.35,4.4,.35,WOOD,x+a,0,z+b);
+    for(const b of[-3,3])B(7.4,.3,.3,WOOD,x,4.4,z+b);for(const a of[-3.5,3.5])B(.3,.3,6.3,WOOD,x+a,4.4,z);
+    walls.push(B(7,3,.3,0xb9ab8c,x,0,z-3),B(.3,3,6,0xb9ab8c,x+(x<0?-3.5:3.5),0,z));
+    for(let i=0;i<4;i++)B(4,.2,.5,PLANK,x,i*.22,z+6);
+    for(const a of[-1.8,1.8]){const u=P('build',x+a,z-1.9,Math.PI);mk(u.m,.12,.9,.12,WOOD,.6,1.3,.5);mk(u.m,.45,.25,.25,0x55565c,.6,2.2,.5);}
+    mk(P('carry',x,z+5,0).m,2.6,.2,.4,PLANK,0,2.3,0);
+  }
+  // stalls beside the road, each with a seller and a customer
+  [[-7,48,0xc0452f],[7,61,0x2f5fa8],[-7,75,0xd9a93a]].forEach(([x,z,col],i)=>{const side=x<0?-1:1;
+    B(1.4,1.2,3.6,WOOD,x,0,z);B(2.8,.2,4.4,col,x,3.4,z);for(const d of[-2,2])B(.15,3.4,.15,WOOD,x+side*1.2,0,z+d);
+    for(let k=-1;k<=1;k++)B(.7,.4,.7,[0xd8742c,0x6fa13a,0xd9b84a][(i+k+3)%3],x,1.2,z+k*1.1);
+    P('sell',x+side*1.5,z,-side*Math.PI/2);P('buy',x-side*1.7,z+.6,side*Math.PI/2);});
+  // village pond with fishers
+  const pond=new THREE.Mesh(new THREE.CylinderGeometry(6,6,.1,20),new THREE.MeshLambertMaterial({color:0x3f86b0}));pond.position.set(X-24,.12,Z+93);g.add(pond);
+  for(const a of[.4,2.2,4.3]){const u=P('fish',-24+Math.cos(a)*6.8,93+Math.sin(a)*6.8,Math.atan2(-Math.cos(a),-Math.sin(a)));
+    mk(u.m,.08,.08,3.2,WOOD,.6,1.7,1.7);mk(u.m,.03,1.8,.03,0xe8e0d0,.6,-.1,3.3);}
+  // woodcutter and playing children
+  B(1.2,.9,1.2,WOOD,24,0,48);const w=P('build',24,46.6,0);mk(w.m,.12,1.1,.12,WOOD,.6,1.3,.5);mk(w.m,.1,.45,.6,0x8a8f99,.6,2.2,.7);
+  for(let i=0;i<3;i++)P('child',0,58,0,{o:i*2.1});
+  life={g,L,walls,q};
+}
+function lifeTick(dt){
+  if(!villagers.length)return;
+  let q=null,best=PHONE?85:120;if(!inside)for(const s of SEATS){const d=Math.hypot(hero.position.x-s.cx,hero.position.z-(s.cz+68));if(d<best){best=d;q=s;}}
+  if(life)life.g.visible=!!q;if(!q)return;
+  if(!life||life.q!==q)buildLife(q);
+  lifeT+=dt;const k=.15+.85*((lifeT%90)/90);for(const w of life.walls){w.scale.y=k;w.position.y=1.5*k;}
+  for(const u of life.L){const m=u.m,p=m.position,t=lifeT+u.o;
+    if(u.job==='build')m.rotation.x=.12+.22*Math.max(0,Math.sin(t*6));
+    else if(u.job==='carry'){const a=t*.45;p.z=u.z+Math.sin(a)*2.5;p.x=u.x+Math.cos(a)*3;m.rotation.y=Math.atan2(-Math.sin(a)*3,Math.cos(a)*2.5);p.y=Math.abs(Math.sin(t*7))*.1;}
+    else if(u.job==='sell'){p.y=t%5<1?Math.abs(Math.sin(t*9))*.25:0;}
+    else if(u.job==='buy'){m.rotation.x=.1+.1*Math.sin(t*1.7);}
+    else if(u.job==='fish'){m.rotation.x=t%7<.8?-.25:.05*Math.sin(t*2);}
+    else{const a=t*1.4;p.set(u.x+Math.cos(a)*3.5,Math.abs(Math.sin(t*9))*.3,u.z+Math.sin(a)*6);m.rotation.y=Math.atan2(-Math.sin(a)*3.5,Math.cos(a)*6);}}
+}
 function tick(now){
   requestAnimationFrame(tick);
   if(PHONE&&now-last<(joy.x||joy.y||carOn||now-touchedAt<4000?31:48))return; // phones: 30 frames a second in use, 20 when idle
@@ -2951,7 +2995,7 @@ function tick(now){
     cam.lookAt(hx,2.6,hz);}
   if(FX.shake>0){cam.position.x+=(Math.random()-.5)*FX.shake;cam.position.y+=(Math.random()-.5)*FX.shake;}
   cape.rotation.x+=((legL.rotation.x?.4:.04)-cape.rotation.x)*Math.min(1,dt*6);
-  ride();riverTick(dt);birdTick(dt);fishTick(dt);fcTick(dt);trainTick(dt);tutTick();
+  ride();riverTick(dt);birdTick(dt);fishTick(dt);fcTick(dt);trainTick(dt);lifeTick(dt);tutTick();
   if(home){const k=Math.hypot(joy.x,joy.y)+(keys.w||keys.a||keys.s||keys.d?1:0);restTick(k);}
   offBtn.style.display=home&&mounted&&!inside&&!carOn?'':'none';
   unitMat.emissive.setScalar(night*.16);royal.emissive.setHex(home?home.color:0).multiplyScalar(night*.18);
