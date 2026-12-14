@@ -3405,7 +3405,8 @@ function araTick(dt){if(!araTpl||!araFar){araDbg.textContent='Ara: model not loa
 }catch(e){dbg('Ara setup: '+e.message);}})();
 
 // ---- The King: Ara 3D Gen "African Warrior" replaces the blocky body whenever you rule; citizens stay blocky ----
-let kingR=null;
+let kingR=null;const KING_RIDE_Y=-.05; // lower = sits lower on the horse
+
 function kingGo(n,ts){const r=kingR,a=r.acts[n];if(!a)return;a.timeScale=ts;if(r.cur===a)return;a.reset().fadeIn(.18).play();if(r.cur)r.cur.fadeOut(.18);r.cur=a;}
 (function(){const el=document.getElementById('ara-king');if(!el)return;
   const w=setInterval(()=>{if(!(THREE.GLTFLoader&&THREE.SkeletonUtils))return;clearInterval(w);try{
@@ -3423,12 +3424,12 @@ function kingGo(n,ts){const r=kingR,a=r.acts[n];if(!a)return;a.timeScale=ts;if(r
       const q=new THREE.Quaternion();head.getWorldQuaternion(q);cr.quaternion.copy(q.conjugate());head.add(cr);
       // royal cape in your tunic colour
       // swinging cape: a hanging cloth grid with gold trim, driven by speed and turning (see kingTick)
-      const CC=8,CR=14,CH=.95,top0=nw.y-.03,NV=(CC+1)*(CR+1),cpos=new Float32Array(NV*3),ccol=new Float32Array(NV*3),cnor=new Float32Array(NV*3),cidx=[];
+      const CC=8,CR=18,top0=nw.y-.03,CH=top0+.3,NV=(CC+1)*(CR+1),cpos=new Float32Array(NV*3),ccol=new Float32Array(NV*3),cnor=new Float32Array(NV*3),cidx=[];
       for(let r=0;r<=CR;r++)for(let c=0;c<=CC;c++){const i=r*(CC+1)+c;cnor[i*3+2]=-1;if(r<CR&&c<CC){const a=i,b=i+1,d=i+CC+1,e=d+1;cidx.push(a,d,b,b,d,e);}}
       const cg=new THREE.BufferGeometry();cg.setAttribute('position',new THREE.BufferAttribute(cpos,3));cg.setAttribute('color',new THREE.BufferAttribute(ccol,3));cg.setAttribute('normal',new THREE.BufferAttribute(cnor,3));cg.setIndex(cidx);
       const cape=new THREE.Mesh(cg,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));cape.frustumCulled=false;m.add(cape);
       const bar=new THREE.Mesh(new THREE.BoxGeometry(.4,.045,.05),gold);bar.position.set(0,top0,-.13);m.add(bar);
-      const capeR={cg,cpos,ccol,CC,CR,CH,top0,col:-1,t:0,lag:{x:.05,v:0},sw:{x:0,v:0},yr:0,ry:hero.rotation.y};
+      const capeR={cg,cpos,ccol,CC,CR,CH,top0,col:-1,t:0,fl:.02,lag:{x:.05,v:0},sw:{x:0,v:0},yr:0,ry:hero.rotation.y};
       m.scale.setScalar(1.8);m.visible=false;hero.add(m);
       const mix=new THREE.AnimationMixer(m),acts={};for(const c of gltf.animations){const a=mix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}acts[c.name]=a;}
       kingR={m,mix,acts,capeR,cur:null,last:new THREE.Vector3().copy(hero.position),sw:0};kingGo('Idle',1);
@@ -3437,23 +3438,24 @@ function kingGo(n,ts){const r=kingR,a=r.acts[n];if(!a)return;a.timeScale=ts;if(r
 function kingTick(dt){if(!kingR)return;let on=false;try{on=player.role==='ruler';}catch(e){}
   kingR.m.visible=on;rider.visible=!on;if(!on)return;
   const p=hero.position,v=Math.min(60,Math.hypot(p.x-kingR.last.x,p.z-kingR.last.z)/Math.max(dt,.001));kingR.last.copy(p);
-  const rd=mounted&&!inside;kingR.m.position.set(0,rd?.3:0,rd?.08:0);
+  const rd=mounted&&!inside;kingR.m.position.set(0,rd?KING_RIDE_Y:0,rd?.08:0);
   if(kingR.sw>0)kingR.sw-=dt;else if(swing>0){kingR.sw=.9;const a=kingR.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(kingR.cur&&kingR.cur!==a)kingR.cur.fadeOut(.1);kingR.cur=a;}}
   if(kingR.sw<=0){if(rd)kingGo('Ride horse (trot)',v>.6?Math.min(2,v/6+.4):.001);else if(v>5)kingGo('Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)kingGo('Walk',Math.max(.7,Math.min(1.6,v/2.6)));else kingGo('Idle',1);}
-  kingR.mix.update(dt);kingCape(dt,v);}
-function kingCape(dt,v){const C=kingR.capeR,sf=Math.min(1,v/16),sp=(o,t)=>{o.v+=((t-o.x)*40-o.v*7)*dt;o.x+=o.v*dt;};
+  kingR.mix.update(dt);kingCape(dt,v,rd);}
+function kingCape(dt,v,rd){const C=kingR.capeR,sf=Math.min(1,v/16),sp=(o,t)=>{o.v+=((t-o.x)*40-o.v*7)*dt;o.x+=o.v*dt;};
   const ry=hero.rotation.y,d=Math.atan2(Math.sin(ry-C.ry),Math.cos(ry-C.ry))/Math.max(dt,.001);C.ry=ry;C.yr+=(Math.max(-8,Math.min(8,d))-C.yr)*Math.min(1,dt*6);
-  sp(C.lag,.05+.6*sf);sp(C.sw,-C.yr*.05);C.t+=dt;
+  sp(C.lag,.05+.6*sf);sp(C.sw,-C.yr*.05);C.t+=dt;C.fl+=((rd?C.top0-.75:.02)-C.fl)*Math.min(1,dt*8);
   const hx=royalDark.color.getHex();if(hx!==C.col){C.col=hx;const b=royalDark.color,CC=C.CC,CR=C.CR;
     for(let r=0;r<=CR;r++)for(let c=0;c<=CC;c++){const i=(r*(CC+1)+c)*3,trim=r>=CR-1||c===0||c===CC?1:0,k=1.25-.3*r/CR;
       C.ccol[i]=trim?.95:Math.min(1,b.r*k*1.6);C.ccol[i+1]=trim?.76:Math.min(1,b.g*k*1.6);C.ccol[i+2]=trim?.3:Math.min(1,b.b*k*1.6);}
     C.cg.attributes.color.needsUpdate=true;}
   const CC=C.CC,CR=C.CR,fl=.008+.035*sf;
-  for(let r=0;r<=CR;r++){const t=r/CR,w=.4+.28*t,back=C.lag.x*Math.pow(t,1.4)*.9;
+  for(let r=0;r<=CR;r++){const t=r/CR,w=.4+.42*t,back=C.lag.x*Math.pow(t,1.4)*.9;
     for(let c=0;c<=CC;c++){const u=c/CC-.5,i=(r*(CC+1)+c)*3;
       C.cpos[i]=u*w+C.sw.x*t*t+Math.sin(C.t*7+u*14)*.012*t*sf;
-      C.cpos[i+1]=C.top0-t*C.CH+back*.25;
-      C.cpos[i+2]=-.15-t*.06-back-Math.sin(C.t*10+t*6+u*5)*fl*t;}}
+      let y=C.top0-t*C.CH+back*.25,z=-.15-t*.06-back-Math.sin(C.t*10+t*6+u*5)*fl*t;
+      if(y<C.fl){z-=(C.fl-y)*.9;y=C.fl;} // the extra length trails along the ground
+      C.cpos[i+1]=y;C.cpos[i+2]=z;}}
   C.cg.attributes.position.needsUpdate=true;}
 window.claude?initRegistry():offlineBoot();
 requestAnimationFrame(tick);
