@@ -583,12 +583,18 @@ function roundGeo(w,h,d,body){
     for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);q.copy(v).clamp(L,H);v.sub(q).normalize();n.setXYZ(i,v.x,v.y,v.z);v.multiplyScalar(r).add(q);p.setXYZ(i,v.x,v.y,v.z);}}
   return RG[key]=g;
 }
+// ---- people lift: people are mostly upright faces, which catch little of the hemisphere and sun light and read dim. A shader-side lift adds a share of each surface's OWN colour (map, vertex colour or flat colour), so shapes stay readable and skin tones, tunics and hair keep their hue. Tune PEOPLE_LIFT_DAY / _NIGHT to taste. ----
+const PEOPLE_LIFT_DAY=.22,PEOPLE_LIFT_NIGHT=.10,PEOPLE_LIFT={value:PEOPLE_LIFT_DAY};
+function peopleLift(m){try{if(!m||(m.userData&&m.userData.lifted))return m;m.userData=m.userData||{};m.userData.lifted=true;
+  m.onBeforeCompile=sh=>{const inc='#include <emissivemap_fragment>';if(!sh.fragmentShader.includes(inc))return;
+    sh.uniforms.uLift=PEOPLE_LIFT;sh.fragmentShader='uniform float uLift;\n'+sh.fragmentShader.replace(inc,inc+'\n  totalEmissiveRadiance+=diffuseColor.rgb*uLift;');};
+  m.customProgramCacheKey=()=>'peoplelift';m.needsUpdate=true;}catch(e){}return m;}
 let BODY=2;// hero is built soft; switched off after the hero so stalls etc. keep crisp edges
-function part(w,h,d,c,x,y,z,parent){const m=new THREE.Mesh(roundGeo(w,h,d,BODY),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);(parent||hero).add(m);return m;}
+function part(w,h,d,c,x,y,z,parent){const m=new THREE.Mesh(roundGeo(w,h,d,BODY),BODY===2?peopleLift(new THREE.MeshLambertMaterial({color:c})):new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);(parent||hero).add(m);return m;}
 function limb(w,h,d,c,x,y){const g=new THREE.Group();g.position.set(x,y,0);hero.add(g);part(w,h,d,c,0,-h/2,0,g);return g;}
 const legL=limb(.42,1.5,.45,0x2c2a3a,-.27,1.5),legR=limb(.42,1.5,.45,0x2c2a3a,.27,1.5);
 for(const l of[legL,legR])part(.48,.55,.56,0x3a2418,0,-1.23,.04,l);
-const royal=lam(0xd4a853),royalDark=lam(0x7a5f2c),goldC=0xf2c24e,skin=0xe2ab82,hair=0x4a2c1a;
+const royal=peopleLift(lam(0xd4a853)),royalDark=peopleLift(lam(0x7a5f2c)),goldC=0xf2c24e,skin=0xe2ab82,hair=0x4a2c1a;
 const tint=(m,mat)=>{m.material=mat;return m;};
 const GEN={m:[],f:[]},gm=(g,m)=>{GEN[g].push(m);return m;};
 // men: broad shoulders, tapered waist, tunic to the thigh
@@ -622,6 +628,7 @@ const cape=new THREE.Group();cape.position.set(0,2.72,-.38);hero.add(cape);
 tint(part(1.3,2.15,.08,0,0,-1.075,0,cape),royalDark);part(1.32,.12,.1,goldC,0,-2.12,0,cape);
 // soldiers and horses: each moving piece is one merged mesh, so extra detail costs little speed
 const unitMat=new THREE.MeshLambertMaterial({vertexColors:true,map:TEX.grain}),geoCache={};
+const peopleMat=peopleLift(unitMat.clone());
 function prismTris(w,h,d){const hw=w/2,hh=h/2,hd=d/2,A=[-hw,-hh,hd],B=[hw,-hh,hd],Q=[0,hh,hd],D=[-hw,-hh,-hd],E=[hw,-hh,-hd],F=[0,hh,-hd];
   return[[A,B,Q],[E,D,F],[A,Q,F],[A,F,D],[B,E,F],[B,F,Q]];}
 function merged(key,list,body){
@@ -639,7 +646,7 @@ function merged(key,list,body){
   g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));
   return geoCache[key]=g;
 }
-function piece(parent,key,list,x,y,z){const q=new THREE.Group();q.position.set(x,y,z);q.add(new THREE.Mesh(merged(key,list,true),unitMat));parent.add(q);return q;}
+function piece(parent,key,list,x,y,z){const q=new THREE.Group();q.position.set(x,y,z);q.add(new THREE.Mesh(merged(key,list,true),peopleMat));parent.add(q);return q;}
 const KINDS={sword:0xcfcfcf,archer:0x67b97a,cavalry:0x4ea8de};
 function horse(g,key,cloth,trim){
   const coat=0x6b4226,dark=0x2a1a12;
@@ -904,7 +911,7 @@ function animalSound(kind,x,z){
     mesh('vil'+si,B,unitMat);mesh('vilw'+si,W,winMat);mesh('vilc'+si,C,cropMat);
     const sn=mesh('vils'+si,S,snowMat);sn.visible=false;snowCaps.push(sn);
     // villagers: some walk the road, some work the fields
-    const spawn=(kind,x,z,straw)=>{const tc=pick(TUN),g=new THREE.Group(),fm=hash2(Math.round(x*10),Math.round(z*10),77)<.45,m=new THREE.Mesh(merged('vp'+tc+straw+(fm?'f':'m'),vk(tc,straw,fm),true),unitMat);
+    const spawn=(kind,x,z,straw)=>{const tc=pick(TUN),g=new THREE.Group(),fm=hash2(Math.round(x*10),Math.round(z*10),77)<.45,m=new THREE.Mesh(merged('vp'+tc+straw+(fm?'f':'m'),vk(tc,straw,fm),true),peopleMat);
       m.scale.setScalar(.95);g.add(m);g.position.set(x,0,z);scene.add(g);
       villagers.push({g,m,kind,x0:X,z0:Z,tx:x,tz:z,wait:rnd2()*3,ph:rnd2()*6,plot:plots.length?pick(plots):null,dir:1});};
     for(let i=0;i<3;i++)spawn('road',X+(i%2?3.2:-3.2),Z+36+i*18,false);
@@ -2640,7 +2647,7 @@ function updateSky(dt){
   if(sky.time===0){if(window.CA_NOW){const dd=window.CA_NOW()/1000/DAY_LEN,nn=Math.floor(dd);sky.phase=dd-nn;sky.turn=(nn+2)%4;}else{sky.phase+=dt/DAY_LEN;if(sky.phase>=1){sky.phase-=1;sky.turn=(sky.turn+1)%4;}}}
   const p=sky.phase;
   const goal=sky.time===1?0:sky.time===2?1:p<.5?0:p<.64?smooth((p-.5)/.14):p<.88?1:1-smooth((p-.88)/.12);
-  night+=(goal-night)*Math.min(1,dt*2);
+  night+=(goal-night)*Math.min(1,dt*2);PEOPLE_LIFT.value=PEOPLE_LIFT_DAY+(PEOPLE_LIFT_NIGHT-PEOPLE_LIFT_DAY)*night;
   const want=sky.season?sky.season-1:sky.turn;if(want!==seasonNow)setSeason(want);
   const q=SEASONS[seasonNow],dusk=Math.max(0,1-Math.abs(night-.5)*2);
   if(inside){ // castle rooms keep their own warm candlelight
@@ -3562,7 +3569,7 @@ function buildLife(q){
   if(life)scene.remove(life.g);
   const g=new THREE.Group(),X=q.cx,Z=q.cz,L=[],walls=[],WOOD=0x6a4a2a,PLANK=0xb8905a;scene.add(g);
   const B=(w,h,d,c,x,y,z)=>{const m=box(w,h,d,c,X+x,y,Z+z);g.add(m);return m;};
-  const P=(job,x,z,ry,o)=>{const m=new THREE.Mesh(villagers[(L.length*3)%villagers.length].m.geometry,unitMat);m.position.set(X+x,0,Z+z);m.rotation.order='YXZ';m.rotation.y=ry||0;m.scale.setScalar(job==='child'?.62:.95);g.add(m);const u=Object.assign({m,job,x:X+x,z:Z+z,o:L.length*.83},o);L.push(u);return u;};
+  const P=(job,x,z,ry,o)=>{const m=new THREE.Mesh(villagers[(L.length*3)%villagers.length].m.geometry,peopleMat);m.position.set(X+x,0,Z+z);m.rotation.order='YXZ';m.rotation.y=ry||0;m.scale.setScalar(job==='child'?.62:.95);g.add(m);const u=Object.assign({m,job,x:X+x,z:Z+z,o:L.length*.83},o);L.push(u);return u;};
   // two houses going up: frame, a wall that rises, timber stack
   for(const[x,z]of[[-24,52],[24,70]]){
     for(const a of[-3.5,0,3.5])for(const b of[-3,3])B(.35,4.4,.35,WOOD,x+a,0,z+b);
@@ -3634,7 +3641,7 @@ function tick(now){
   ride();riverTick(dt);birdTick(dt);fishTick(dt);fcTick(dt);trainTick(dt);lifeTick(dt);tutTick();
   if(home){const k=Math.hypot(joy.x,joy.y)+(keys.w||keys.a||keys.s||keys.d?1:0);restTick(k);}
   offBtn.style.display=home&&mounted&&!inside&&!carOn?'':'none';
-  unitMat.emissive.setScalar(night*.16);royal.emissive.setHex(home?home.color:0).multiplyScalar(night*.18);
+  unitMat.emissive.setScalar(night*.16);peopleMat.emissive.copy(unitMat.emissive);royal.emissive.setHex(home?home.color:0).multiplyScalar(night*.18);
   updateSky(dt);
   renderer.render(scene,cam);
   frames++;fpsT+=dt;if(fpsT>1){fpsEl.textContent=Math.round(frames/fpsT)+' fps';frames=0;fpsT=0;}
@@ -3995,11 +4002,11 @@ function araTick(dt){if(!araTpl||!araFar){araDbg.textContent='Ara: model not loa
   ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',()=>ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js',()=>{try{
     const bin=atob(el.textContent.trim()),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(u8.buffer,'',gltf=>{
-      gltf.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=true;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;});
+      gltf.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=true;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=peopleLift(nm);});
       araTpl={scene:gltf.scene,anims:gltf.animations};
     },e=>{araErr='parse '+(e&&e.message||e);dbg('Ara parse error: '+araErr);});
     try{const fe=document.getElementById('ara-far'),fb=atob(fe.textContent.trim()),fu=new Uint8Array(fb.length);for(let i=0;i<fb.length;i++)fu[i]=fb.charCodeAt(i);
-    new THREE.GLTFLoader().parse(fu.buffer,'',gl=>{gl.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=true;const nm=new THREE.MeshLambertMaterial({vertexColors:true});nm.skinning=true;o.material=nm;});araFar=gl.scene;},e=>{araErr='far parse '+(e&&e.message||e);});}catch(e){araErr='far '+e.message;}
+    new THREE.GLTFLoader().parse(fu.buffer,'',gl=>{gl.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=true;const nm=new THREE.MeshLambertMaterial({vertexColors:true});nm.skinning=true;o.material=peopleLift(nm);});araFar=gl.scene;},e=>{araErr='far parse '+(e&&e.message||e);});}catch(e){araErr='far '+e.message;}
   }catch(e){araErr='load '+e.message;dbg('Ara error: '+e.message);}}));
 }catch(e){dbg('Ara setup: '+e.message);}})();
 
@@ -4012,7 +4019,7 @@ function kingGo(n,ts){const r=kingR,a=r.acts[n];if(!a)return;a.timeScale=ts;if(r
     const bin=atob(el.textContent.trim()),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(u8.buffer,'',gltf=>{try{
       const m=gltf.scene;let head=null,neck=null;
-      m.traverse(o=>{if(o.isBone){if(o.name==='Head')head=o;if(o.name==='Neck')neck=o;}if(!o.isMesh)return;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;o.frustumCulled=false;});
+      m.traverse(o=>{if(o.isBone){if(o.name==='Head')head=o;if(o.name==='Neck')neck=o;}if(!o.isMesh)return;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=peopleLift(nm);o.frustumCulled=false;});
       m.updateMatrixWorld(true);const hw=new THREE.Vector3(),nw=new THREE.Vector3(),top=new THREE.Box3().setFromObject(m).max.y;
       head.getWorldPosition(hw);neck.getWorldPosition(nw);
       // gold crown sits on the cap, kept upright in the head bone's frame
