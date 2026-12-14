@@ -1739,7 +1739,7 @@ function showCard(cls,title,sub,btns){
 }
 function showWin(){
   showCard('win','Victory!','Every castle in the realm now flies your banner. '+(home?home.name.split(' ')[0]:'Your')+' rules all.',
-    [['Keep playing',()=>{capMsg='Every seat is yours. Long live the crown!';capT=6;}],['New game',()=>{try{localStorage.removeItem('crown-ash-3d');}catch(e){}location.reload();}]]);
+    [['Keep playing',()=>{capMsg='Every seat is yours. Long live the crown!';capT=6;}],['New game',()=>{try{localStorage.removeItem('crown-ash-3d');}catch(e){}wipeSlots();location.reload();}]]);
 }
 function defeat(){
   if(fallen||cardOpen)return;fallen=true;bellRing(3);heroHP=0;
@@ -2030,7 +2030,16 @@ function pbRing(n,only){const now=performance.now();for(const d of(only?[only]:p
       bellTone(Math.max(.2,1-Math.hypot(d.x-hero.position.x,d.z-hero.position.z)/700));}
     S.vel+=(-9*S.ang-.35*S.vel)*dt;S.ang+=S.vel*dt;d.g.userData.bell.rotation.x=Math.max(-1,Math.min(1,S.ang));}
 }catch(e){}})();
-function save(){try{localStorage.setItem('crown-ash-3d',JSON.stringify({who:uid,needs,won,home:home&&home.id,coin,extra:army.length-12,eco,char:player,kinds:army.map(u=>u.kind),captured:SEATS.filter(s=>s.captured).map(s=>s.id),decor:decor.map(d=>({t:d.type,x:d.x,z:d.z,h:d.hid,r:d.rot||0})),car:carSave(),r:rankTag(),horse:ownHorse?1:0,bag,pc}));}catch(e){}}
+// ---- saving: everything you buy must remain. The autosave never writes a world that has not started (that would blank a good save), purchases this build cannot restore are kept rather than dropped, and each kingdom/rank also has its own archive slot. ----
+let decorKeep=[],saveWarned=false;
+const slotKey=(who,hid,r)=>'crown-ash-3d-slot:'+(who||'local')+':'+hid+':'+r;
+function wipeSlots(){try{const pre='crown-ash-3d-slot:'+(uid||'local')+':';for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.indexOf(pre)===0)localStorage.removeItem(k);}}catch(e){}}
+function save(){let h=null;try{h=home;}catch(e){}if(!h)return;
+  try{const j=JSON.stringify({who:uid,needs,won,home:h.id,coin,extra:army.length-12,eco,char:player,kinds:army.map(u=>u.kind),captured:SEATS.filter(s=>s.captured).map(s=>s.id),decor:decor.map(d=>({t:d.type,x:d.x,z:d.z,h:d.hid,r:d.rot||0})).concat(decorKeep),car:carSave(),r:rankTag(),horse:ownHorse?1:0,bag,pc});
+    localStorage.setItem('crown-ash-3d',j);try{localStorage.setItem(slotKey(uid,h.id,rankTag()),j);}catch(e){}}
+  catch(e){if(!saveWarned){saveWarned=true;try{capMsg='Saving is blocked in this view, so what you buy will be lost when you leave.';capT=8;}catch(x){}}}}
+addEventListener('pagehide',()=>{try{save();}catch(e){}});
+document.addEventListener('visibilitychange',()=>{try{if(document.visibilityState==='hidden')save();}catch(e){}});
 function rankTag(){try{return isKing()?'k':'c';}catch(e){return 'k';}}
 setInterval(save,5000);
 // the realm's economy: one game day every 90 seconds
@@ -2457,7 +2466,7 @@ function loadState(sv){
   resetWorld();pick.style.display='none';ownHorse=!!sv.horse;startAt(hs,sv.extra||0);player=Object.assign({name:'',role:'ruler',gender:'m',hair:0x4a2c1a,tunic:null,title:''},sv.char||{});applyChar();coin=ECO?coin:(sv.coin||0);bag=Object.assign({fish:0,grain:0,iron:0,wine:0,wool:0},sv.bag);pc=sv.pc||null;won=!!sv.won;eco=Object.assign(freshEco(),sv.eco);
   (sv.kinds||[]).forEach((k,i)=>{const u=army[i];if(!u||k==='sword'||!KINDS[k])return;scene.remove(u.g);army[i]=makeUnit({tunic:UNI.tunic,trim:KINDS[k]},u.g.position.x,u.g.position.z);if(i===0)banner(army[0]);});
   for(const id of sv.captured||[]){const c=SEATS.find(q=>q.id===id);if(c&&c!==hs){c.captured=true;c.owner='player';c.flag.material.color.setHex(UNI.tunic);for(const u of c.foes)scene.remove(u.g);c.foes=[];c.guards=postGuards(c,UNI);}}
-  for(const d of sv.decor||[])if(COST[d.t])addDecor(d.t,d.x,d.z,d.h,d.r);
+  decorKeep=[];for(const d of sv.decor||[]){if(!d)continue;let ok=false;if(COST[d.t])try{addDecor(d.t,d.x,d.z,d.h,d.r);ok=true;}catch(e){console.error('restore',d.t,e);}if(!ok)decorKeep.push({t:d.t,x:d.x,z:d.z,h:d.h,r:d.r});}
   for(const d of sv.imp||[]){const p=nearSpot(d.t,hs.cx+d.dx,hs.cz+d.dz);if(p)addDecor(d.t,p.x,p.z);}
   save();return true;
 }
@@ -3886,7 +3895,9 @@ function startMember(){const seat=SEATS.find(q=>q.id===mem.kingdom);regDone=true
   let sv=null;try{sv=JSON.parse(localStorage.getItem('crown-ash-3d')||'null');}catch(e){}
   const kingNow=isKing(),mine=sv&&sv.home===seat.id&&(sv.who===uid||(!sv.who&&uid==='local')),
     fits=mine&&(sv.r?sv.r===(kingNow?'k':'c'):(kingNow||(sv.decor||[]).some(d=>d.t==='cottage'))); // a leftover king save must not become a citizen's life
+  let sv2=null;if(!fits){try{sv2=JSON.parse(localStorage.getItem(slotKey(uid,seat.id,kingNow?'k':'c'))||'null');}catch(e){}}
   if(fits){loadState(sv);if(sv.needs)needs=sv.needs;}
+  else if(sv2&&sv2.home===seat.id&&loadState(sv2)){if(sv2.needs)needs=sv2.needs;}
   else{ownHorse=false;resetWorld();startAt(seat,0);if(!kingNow&&!ECO)coin=40;save();}
   if(!kingNow){for(const u of army.splice(0))scene.remove(u.g);ensureHouse(seat);citizenSpawn();
     try{const hh=decor.find(d=>d.hid);if(hh)Promise.resolve(dbDoc('members/'+uid).update({house:{x:Math.round(hh.x),z:Math.round(hh.z)}})).catch(()=>{});}catch(e){}}
