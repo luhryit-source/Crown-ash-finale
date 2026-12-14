@@ -428,7 +428,7 @@ const nearRoad=(x,z,m)=>nearRiver(x,z,m)||ROADS.some(([a,b,c,d])=>x>=Math.min(a,
 let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 const T=[];
 while(T.length<1400){const x=WORLD.x0+30+rnd()*(WORLD.w-60),z=WORLD.z0+30+rnd()*(WORLD.h-60);
-  if(SEATS.some(s=>Math.hypot(x-s.cx,z-s.cz)<98)||nearRoad(x,z,9)||inBG(x,z,14)||Math.hypot(x-84,z-10)<26)continue;T.push([x,z]);}
+  if(SEATS.some(s=>Math.hypot(x-s.cx,z-s.cz)<98)||nearRoad(x,z,9)||inBG(x,z,14)||Math.hypot(x-84,z-10)<26||Math.hypot(x+84,z-8)<26)continue;T.push([x,z]);}
 // trees: oaks with forked trunks and leafy clumps, pines with ragged tiers
 function prismGeo(w,h,d){const P=prismTris(w,h,d).flat(2),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
   g.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(P.length/3*2).fill(0),2));return g;}
@@ -1569,7 +1569,7 @@ function update(dt){
   }
   hpEl.style.width=Math.max(0,heroHP)+'%';
   let m;
-  if(inside)m=(ROOMNAMES[room]||(room===WARD?'Royal Infirmary':'Your house'))+'. Your army waits outside. Rest here to heal.';
+  if(inside)m=(ROOMNAMES[room]||(room===WARD?'Royal Infirmary':room===SUMMIT?'Summit Hall':'Your house'))+'. Your army waits outside. Rest here to heal.';
   else if(active.length)m='Battle! Army '+A.length+' / Foes '+active.length;
   else if(SEATS.some(q=>q.war===1)){const q=SEATS.find(z=>z.war===1);m=q.name+' is warned and forming ranks. Battle in '+Math.ceil(q.warT)+'s';}
   else if(capT>0)m=capMsg;
@@ -1694,7 +1694,7 @@ function addDecor(t,x,z,hid,rot){
 function removeDecor(d){scene.remove(d.g);for(let i=snowCaps.length-1;i>=0;i--)if(snowCaps[i].parent===d.g)snowCaps.splice(i,1);decor=decor.filter(e=>e!==d);if(d.col)colliders.splice(colliders.indexOf(d.col),1);}
 function spot(){const h=hero.rotation.y,k=inside?4:7;return{x:Math.round((hero.position.x+Math.sin(h)*k)/2)*2,z:Math.round((hero.position.z+Math.cos(h)*k)/2)*2};}
 function validSpot(p,t){
-  if(!home)return false;if(INDOOR[t])return room!==WARD&&inside&&keep===home&&!visitFrom&&Math.abs(p.x-RX())<(room>=10?HS_X-1.8:13)&&Math.abs(p.z-IZ)<(room>=10?HS_Z-1.8:10.5)&&!colliders.some(c=>Math.abs(p.x-c.x)<c.hw+1.6&&Math.abs(p.z-c.z)<c.hd+1.6)&&!decor.some(d=>Math.hypot(d.x-p.x,d.z-p.z)<2.6);const r=Math.hypot(p.x-home.cx,p.z-home.cz);
+  if(!home)return false;if(INDOOR[t])return room!==WARD&&room!==SUMMIT&&inside&&keep===home&&!visitFrom&&Math.abs(p.x-RX())<(room>=10?HS_X-1.8:13)&&Math.abs(p.z-IZ)<(room>=10?HS_Z-1.8:10.5)&&!colliders.some(c=>Math.abs(p.x-c.x)<c.hw+1.6&&Math.abs(p.z-c.z)<c.hd+1.6)&&!decor.some(d=>Math.hypot(d.x-p.x,d.z-p.z)<2.6);const r=Math.hypot(p.x-home.cx,p.z-home.cz);
   const big=t==='prison';if(r>(big?110:LAND))return false;
   const m=t==='farm'?6.5:3;if(RDR.some(c=>Math.abs(p.x-c.x)<c.hw+m&&Math.abs(p.z-c.z)<c.hd+m))return false;
   for(const c of colliders)if(Math.abs(p.x-c.x)<c.hw+(big?2.5:5)&&Math.abs(p.z-c.z)<c.hd+(big?2.5:5))return false;
@@ -1732,14 +1732,15 @@ function econ(dt){
   if(troopT>=30){troopT=0;const b=decor.filter(d=>d.type==='barracks').length;
     for(let i=0;i<b&&army.length<36;i++)army.push(makeUnit(UNI,home.sx,home.sz));}
 }
-function warTarget(){if(!isKing())return null;let b=null,bd=75;for(const s of SEATS){if(s===home||s.captured||s.war||heldBy(s)||!live(s.foes).length)continue;const d=Math.hypot(hero.position.x-s.gx,hero.position.z-s.gz);if(d<bd){bd=d;b=s;}}return b;}
-function declareWar(s){news('war',s.id);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
+function warTarget(){if(!isKing())return null;let b=null,bd=75;for(const s of SEATS){if(s===home||s.captured||s.war||dsBound(s)||heldBy(s)||!live(s.foes).length)continue;const d=Math.hypot(hero.position.x-s.gx,hero.position.z-s.gz);if(d<bd){bd=d;b=s;}}return b;}
+function declareWar(s){news('war',s.id);dsSetWar(s);s.war=1;s.warT=12;capMsg='War declared on '+s.name+'! A horn sounds. They open their gate and form ranks.';capT=6;}
 const FOE_NEAR=11;
 function prisonPos(){const d=decor.find(e=>e.type==='prison');if(d)return d;const g=home&&home.gaol;return g?{x:g.fx-3,z:g.pz,gaol:true}:null;} // the Shop prison if built, else the castle's own gaol
 function pSpot(pr,k){if(pr.gaol)return[pr.x-Math.floor(k/3)*2.2,pr.z+(k%3-1)*2.2];const r=pr.rot||0,sn=Math.sin(r),cs=Math.cos(r),lx=(k%3-1)*2.2,lz=6.4+Math.floor(k/3)*2.2;return[pr.x+lx*cs+lz*sn,pr.z-lx*sn+lz*cs];}
 const nearPrison=()=>{if(inside||!home||!isKing())return null;const pr=prisonPos();if(!pr)return null;const r=pr.gaol?0:(pr.rot||0),ox=pr.gaol?0:Math.sin(r)*3,oz=pr.gaol?0:Math.cos(r)*3;return Math.hypot(pr.x+ox-hero.position.x,pr.z+oz-hero.position.z)<(pr.gaol?9:13)?pr:null;};
 const foeNear=()=>active.some(u=>Math.hypot(u.g.position.x-hero.position.x,u.g.position.z-hero.position.z)<FOE_NEAR);
 function actState(){
+  if(inside&&room===SUMMIT&&!nearExit()&&sumAtTable())return['Open the council',false];
   if(inside&&room===WARD&&!nearExit()&&wardBed())return['Rest in a sick bed',false];
   if(inside){const e=nearExit();if(e)return[e.t,false];if(!tool&&!carried)return['Inside the keep',true];}
   if(foeNear())return['Attack',false];
@@ -1754,6 +1755,7 @@ function actState(){
   {const a=plArrest();if(a)return['Arrest '+a.n,false];}
   if(ntNear())return['Catch thief',false];
   if(hpNear())return['Enter Royal Infirmary',false];
+  if(sumNear())return['Enter Summit Hall',false];
   if(!tool&&!carried){const wt=warTarget();if(wt)return['Declare war on '+wt.name,false];if(SEATS.some(q=>q.war===1))return['Enemy is forming ranks...',true];}
   if(!tool&&!carried){const h=nearCottage();if(h)return['Enter your '+(h.type==='inn'?'inn':'house'),false];}
   if(!tool&&!carried&&nearDoor())return['Enter castle',false];
@@ -1764,6 +1766,7 @@ function actState(){
   return['Nothing to do here',true];
 }
 actEl.addEventListener('click',()=>{
+  if(inside&&room===SUMMIT&&!nearExit()&&sumAtTable()){sumCouncil();return;}
   if(inside&&room===WARD&&!nearExit()&&wardBed()){wardRest();return;}
   if(inside){const e=nearExit();if(e){e.f();return;}if(!(tool||carried))return;}
   if(foeNear()){if(atkCd<=0){swing=.3;atkCd=.45;
@@ -1781,6 +1784,7 @@ actEl.addEventListener('click',()=>{
   {const a=plArrest();if(a){plDoArrest(a);return;}}
   if(ntNear()){ntCatch();return;}
   if(hpNear()){transition(()=>wardIn(false));return;}
+  if(sumNear()){transition(()=>sumIn());return;}
   if(!tool&&!carried){const wt=warTarget();if(wt){declareWar(wt);return;}}
   if(!tool&&!carried){const h=nearCottage();if(h){enterHouse(h);return;}}
   if(!tool&&!carried&&nearDoor()){enterCastle();return;}
@@ -1951,7 +1955,7 @@ const EXITS=[
  [{x:0,z:11.3,t:'Back to Great Hall',f:()=>goRoom(0,11,0)}],
  [{x:0,z:11.3,t:'Back to Great Hall',f:()=>goRoom(0,-11,-8)}]];
 function goRoom(r,x,z){transition(()=>{room=r;hero.position.set(900+60*r+x,0,IZ+z);hero.rotation.y=Math.PI;yaw=0;});}
-function nearExit(){if(!inside)return null;const lx=hero.position.x-RX(),lz=hero.position.z-IZ;for(const e of (room>=10?[{x:0,z:HS_Z-1.8,t:room===WARD?'Leave infirmary':'Leave house',f:()=>exitHouse()}]:EXITS[room])){if(visitFrom&&e.t!=='Leave castle')continue;if(Math.hypot(lx-e.x,lz-e.z)<3.5)return e;}return null;}
+function nearExit(){if(!inside)return null;const lx=hero.position.x-RX(),lz=hero.position.z-IZ;for(const e of (room>=10?[{x:0,z:HS_Z-1.8,t:room===WARD?'Leave infirmary':room===SUMMIT?'Leave Summit Hall':'Leave house',f:()=>exitHouse()}]:EXITS[room])){if(visitFrom&&e.t!=='Leave castle')continue;if(Math.hypot(lx-e.x,lz-e.z)<3.5)return e;}return null;}
 // ---- court: the ruler holds court in the Great Hall; visitors attend from anywhere and return to where they left ----
 function takeThrone(){
   if(visitFrom||room!==0)return;
@@ -2206,7 +2210,7 @@ function drawMini(){
   mapExtras(mg,X,Z,false,sc);worldMarks(mg,X,Z,3,false);
   try{for(const q of places()){if(q.k!=='village'&&q.k!=='infirmary')continue;const x=X(q.x),z=Z(q.z);if(x<-10||x>W+10||z<-10||z>H+10)continue;if(q.k==='village'){mg.fillStyle='#d9c6a0';mg.strokeStyle='#26140a';mg.lineWidth=1;mg.fillRect(x-4,z-2,8,6);mg.strokeRect(x-4,z-2,8,6);mg.fillStyle='#8a4a2a';mg.beginPath();mg.moveTo(x-5,z-2);mg.lineTo(x,z-7);mg.lineTo(x+5,z-2);mg.closePath();mg.fill();}
     if(!full){mg.font='9px Georgia';mg.textAlign='center';mg.lineWidth=3;mg.strokeStyle='rgba(20,16,14,.9)';mg.fillStyle='#ffe9c0';mg.strokeText(q.name,x,z+14);mg.fillText(q.name,x,z+14);}}}catch(e){}
-  bdMap(mg,X,Z,false);rxMark(mg,X,Z,6);cvMark(mg,X,Z,4);carMark(mg,X,Z,4);jbMark(mg,X,Z,4);wrMark(mg,X,Z,5);hpMark(mg,X,Z,4);placeDots(mg,X,Z);navMark(mg,X,Z,3);
+  bdMap(mg,X,Z,false);rxMark(mg,X,Z,6);cvMark(mg,X,Z,4);carMark(mg,X,Z,4);jbMark(mg,X,Z,4);wrMark(mg,X,Z,5);hpMark(mg,X,Z,4);shMark(mg,X,Z,4);placeDots(mg,X,Z);navMark(mg,X,Z,3);
   if(!full){const ed=(x,z,c)=>{const dx=x-hx,dz=z-hz;if(Math.abs(X(x)-W/2)<W/2-4&&Math.abs(Z(z)-H/2)<H/2-4)return;const a=Math.atan2(dz,dx),k=Math.min((W/2-9)/Math.abs(Math.cos(a)||1e-6),(H/2-9)/Math.abs(Math.sin(a)||1e-6)),ex=W/2+Math.cos(a)*k,ez=H/2+Math.sin(a)*k;mg.save();mg.translate(ex,ez);mg.rotate(a);mg.fillStyle=c;mg.strokeStyle='#14100e';mg.lineWidth=1.5;mg.beginPath();mg.moveTo(7,0);mg.lineTo(-5,-5);mg.lineTo(-5,5);mg.closePath();mg.fill();mg.stroke();mg.restore();};
     for(const s of SEATS)ed(s.cx,s.cz,s.owner==='player'?'#e0742f':'#'+s.color.toString(16).padStart(6,'0'));if(!inside){const p=cvPos();if(!cvPlund.has(p.l))ed(p.x,p.z,'#b8864a');}}
   if(!inside||true){const x=X(hx),z=Z(hz),a=hero.rotation.y;mg.save();mg.translate(x,z);mg.rotate(-a+Math.PI);mg.fillStyle='#fff';mg.strokeStyle='#26140a';mg.lineWidth=2;mg.beginPath();mg.moveTo(0,-8);mg.lineTo(6,6);mg.lineTo(0,3);mg.lineTo(-6,6);mg.closePath();mg.fill();mg.stroke();mg.restore();}
@@ -2258,7 +2262,7 @@ function drawBig(){
   const px=X(hx),pz=Z(hz);
   bg.fillStyle='#fff';bg.beginPath();bg.arc(px,pz,8,0,7);bg.fill();bg.strokeStyle='#26140a';bg.lineWidth=3;bg.stroke();
   bg.font='bold 14px Georgia';bg.fillStyle='#fff';bg.strokeStyle='rgba(20,16,14,.85)';bg.lineWidth=4;bg.strokeText('You',px,pz-14);bg.fillText('You',px,pz-14);
-  bdMap(bg,X,Z,true);rxMark(bg,X,Z,13);cvMark(bg,X,Z,8);carMark(bg,X,Z,8);jbMark(bg,X,Z,7);wrMark(bg,X,Z,9);hpMark(bg,X,Z,8);placeMarks(bg,X,Z);navMark(bg,X,Z,8);
+  bdMap(bg,X,Z,true);rxMark(bg,X,Z,13);cvMark(bg,X,Z,8);carMark(bg,X,Z,8);jbMark(bg,X,Z,7);wrMark(bg,X,Z,9);hpMark(bg,X,Z,8);shMark(bg,X,Z,8);placeMarks(bg,X,Z);navMark(bg,X,Z,8);
 }
 function setBig(o){bigOpen=o;bigEl.classList.toggle('open',o);if(o)drawBig();try{bmClear.style.display=o&&nav?'':'none';}catch(e){}}
 mc.addEventListener('click',()=>{if(home)setBig(true);});
@@ -2953,6 +2957,7 @@ function carRoute(x0,z0,x1,z1){const G=roadGraph(),nodes=G.N.map(n=>({x:n.x,z:n.
   const out=[{x:x0,z:z0}];for(const p of path.concat([{x:x1,z:z1}])){const l=out[out.length-1];if(Math.hypot(p.x-l.x,p.z-l.z)>.5)out.push(p);}
   if(out.length<2)out.push({x:x1,z:z1});return out;}
 function carGo(d,fare){
+  if(fare>=9999){capMsg='The road is closed: you are at war with a kingdom on the route.';capT=4;return;}
   if(coin<fare){capMsg='Not enough coin: the fare is '+fare+'.';capT=4;return;}
   spend(fare,'fare');if(mounted)mountEl.click();car.go={x:d.x,z:d.z,name:d.label,path:d.path,pi:1};car.v=0;carOn=true;hero.visible=false;carNetT=0;
   capMsg='Fare paid: '+fare+' coin. The carriage rolls out for '+d.label+'.';capT=4;save();}
@@ -2974,7 +2979,7 @@ carBtn.addEventListener('click',()=>{
   const dests=SEATS.filter(q=>q!==nr).map(q=>{const o=carSpot(q);return{name:q.name+(q===home?' (home)':''),x:o.x,z:o.z,label:q.name};});
   for(const p of places()){if(p.k==='castle'||p.s==='Carriage')continue;const o=carOff(p.x,p.z);dests.push({name:p.name,x:o.x,z:o.z,label:p.name});}
   for(const d of dests){d.path=carRoute(car.x,car.z,d.x,d.z);d.len=0;for(let i=1;i<d.path.length;i++)d.len+=Math.hypot(d.path[i].x-d.path[i-1].x,d.path[i].z-d.path[i-1].z);}
-  showCard('win','Royal Carriage','Fares are paid in coin. You have '+Math.floor(coin)+'.',[...dests.map(d=>{const f=fare(d);return[d.name+' · '+f+' coin',()=>carGo(d,f)];}),['Any spot on the map · 1 coin',()=>{setBig(true);ridePick=true;capMsg='Tap the map where you want to go.';capT=5;}],['Stay here',()=>{}]]);
+  showCard('win','Royal Carriage','Fares are paid in coin. You have '+Math.floor(coin)+'.',[...dests.map(d=>{const f=fare(d);return[d.name+' · '+(f>=9999?'closed by war':f+' coin'),()=>carGo(d,f)];}),['Any spot on the map · 1 coin',()=>{setBig(true);ridePick=true;capMsg='Tap the map where you want to go.';capT=5;}],['Stay here',()=>{}]]);
 });
 function carMark(g,X,Z,r){try{if(inside||!home)return;g.fillStyle='#f2cf82';g.strokeStyle='#26140a';g.lineWidth=2;g.beginPath();g.arc(X(car.x),Z(car.z),r,0,6.283);g.fill();g.stroke();}catch(e){}}
 function carTick(dt){
@@ -3014,7 +3019,7 @@ const navAr=document.getElementById('navar'),navTx=document.getElementById('navt
 function places(){
   const L=[];
   for(const s of SEATS){L.push({name:s.name,x:s.cx,z:s.cz+38,mx:s.cx,mz:s.cz,k:'castle'});L.push({name:s.name.split(' ')[0]+' Village',x:s.cx,z:s.cz+62,k:'village'});}
-  L.push({name:'Royal Infirmary',x:HX,z:HZ,k:'infirmary'});
+  L.push({name:'Royal Infirmary',x:HX,z:HZ,k:'infirmary'});try{L.push({name:'Summit Hall',x:SUM.x,z:SUM.z+8,k:'summit'});}catch(e){}
   try{if(!cvPlund.has(cvLeg())){const p=cvPos();L.push({name:'Royal Caravan',x:p.x,z:p.z,k:'live',s:'Caravan'});}}catch(e){}
   try{if(rxOpen())L.push({name:RXTYPES[rx.k][0],x:rx.x,z:rx.z,k:'live',s:'Relic'});}catch(e){}
   try{if(wrG&&wrCtr)L.push({name:'Wraith Tide',x:wrCtr.x,z:wrCtr.z,k:'live',s:'Wraiths'});}catch(e){}
@@ -3124,7 +3129,7 @@ document.body.appendChild(restBtn);
 function restSpots(){
   const L=[],sit=(x,z,top,face)=>L.push({x,z,top,face}),bed=(cx,cz,r=0)=>L.push({x:cx+Math.sin(r)*2,z:cz+Math.cos(r)*2,cx,cz,top:1.4,face:r,bed:true});
   for(const d of decor)if(d.type==='bed')bed(d.x,d.z,d.rot||0);
-  if(inside){if(room===WARD)WBEDS.forEach(b=>bed(RX()+b,IZ-5));else if(room>=10){sit(RX()-6,IZ+2,1.2,Math.PI);sit(RX()-6,IZ-4,1.2,0);bed(RX()+7.5,IZ+3.4,-Math.PI/2);} // the house's own bed
+  if(inside){if(room===WARD)WBEDS.forEach(b=>bed(RX()+b,IZ-5));else if(room>=10&&room!==SUMMIT){sit(RX()-6,IZ+2,1.2,Math.PI);sit(RX()-6,IZ-4,1.2,0);bed(RX()+7.5,IZ+3.4,-Math.PI/2);} // the house's own bed
     if(room===1&&isKing()){bed(RX(),IZ-8);Object.assign(L[L.length-1],{top:1.9,reach:5});}
     for(const c of CHAIRS[RX()]||[])sit(RX()+c.x,IZ+c.z,1.3,c.face);}
   else for(const q of SEATS){const X=q.cx,Z=q.cz;
@@ -3289,7 +3294,7 @@ function tick(now){
       t+=dt*10*mag;const s=Math.sin(t)*0.8,rd=mounted&&!inside;legL.rotation.x=s;legR.rotation.x=-s;armL.rotation.x=rd?-.9:-s;armR.rotation.x=rd?-.9:s;
     }else{const rd=mounted&&!inside;legL.rotation.x=legR.rotation.x=0;armL.rotation.x=armR.rotation.x=rd?-.9:0;}
     heroEm=stepEmote(heroEm,{g:hero,arms:[armR,armL],legs:[legL,legR],noTilt:mounted},dt,mag<=0.08);
-    update(dt);updateFX(dt);updateNet(dt);bgTick(dt);rxTick(dt);cvTick(dt);jbTick(dt);wrTick(dt);carTick(dt);bdTick(dt);navTick(dt);plTick(dt);ntTick(dt);hpTick(dt);plgTick(dt);ghostTick();animVillagers(dt);animAnimals(dt);animGates(dt);if(plate)plate.visible=!firstPerson;
+    update(dt);updateFX(dt);updateNet(dt);bgTick(dt);rxTick(dt);cvTick(dt);jbTick(dt);wrTick(dt);carTick(dt);bdTick(dt);navTick(dt);plTick(dt);ntTick(dt);hpTick(dt);sumTick(dt);plgTick(dt);ghostTick();animVillagers(dt);animAnimals(dt);animGates(dt);if(plate)plate.visible=!firstPerson;
     miniT+=dt;if(miniT>(PHONE?.4:.2)){miniT=0;drawMini();}
   }
   else if(home&&cardOpen)updateNet(dt);
@@ -3406,7 +3411,7 @@ function citizenPay(){const ok=needs.food>25&&needs.rest>25,w0=(WAGE[mem.faction
   lifeNote='Day '+eco.day+': wage '+w+(ok?'':' (halved: too hungry or tired)')+', rent '+rent+'. Hunger '+needs.food+', rest '+needs.rest+'.';
   if(needs.food<=25)logLine('Realm','You are hungry. Eat a meal at home.');else if(needs.rest<=25)logLine('Realm','You are exhausted. Sleep at home.');
   return w-rent;}
-function inOwnHouse(){return inside&&room>=10&&room!==WARD;}
+function inOwnHouse(){return inside&&room>=10&&room!==WARD&&room!==SUMMIT;}
 function eatMeal(){if(!inOwnHouse()||coin<3)return;if(ECO){ecoDo('meal').then(r=>{if(r){capMsg='You eat a hearty meal at home.';capT=3;}renderK();});return;}coin-=3;needs.food=Math.min(100,needs.food+40);save();renderK();}
 function sleepNow(){if(!inOwnHouse())return;transition(()=>{needs.rest=100;save();renderK();});}
 /* ---- Market stalls: citizens cook meals and sell them to each other ---- */
@@ -3762,11 +3767,12 @@ const BD={xl:-290,xr:290,z:0,toll:5,passMs:300000,gap:9,grid:null,gates:[],pass:
 {const N=SEATS.filter(q=>q.cz<0),S=SEATS.filter(q=>q.cz>=0),av=a=>a.reduce((t,q)=>t+q.cz,0)/a.length;
  if(N.length===3&&S.length===3){BD.z=(av(N)+av(S))/2;BD.grid=[SEATS.filter(q=>q.cz<BD.z).sort((a,b)=>a.cx-b.cx),SEATS.filter(q=>q.cz>=BD.z).sort((a,b)=>a.cx-b.cx)];BD.ok=BD.grid[0].length===3&&BD.grid[1].length===3;}}
 function realmAt(x,z){return BD.grid[z<BD.z?0:1][x<BD.xl?0:x<BD.xr?1:2];}
-const bdFree=(a,b)=>{try{return isKing()&&(a===home||b===home||!!a.captured||!!b.captured);}catch(e){return false;}};
+const bdFree=(a,b)=>{try{if(dsBound(a)||dsBound(b))return true;return isKing()&&(a===home||b===home||!!a.captured||!!b.captured);}catch(e){return false;}};
 function bdAddGate(v,x,z){const a=v?realmAt(x-6,z):realmAt(x,z-6),b=v?realmAt(x+6,z):realmAt(x,z+6);BD.gates.push({v,x,z,a,b,key:[a.id,b.id].sort().join('|'),open:0,col:null,arm:null,lab:null});}
+const bdClosed=(a,b)=>{try{return dsWar(a)||dsWar(b);}catch(e){return false;}};
 function bdTollPath(P){if(!BD.ok||!P||P.length<2)return 0;let n=0,prev=realmAt(P[0].x,P[0].z);
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],k=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/12));
-    for(let j=1;j<=k;j++){const r=realmAt(a.x+(b.x-a.x)*j/k,a.z+(b.z-a.z)*j/k);if(r!==prev){if(!bdFree(prev,r))n+=BD.toll;prev=r;}}}return n;}
+    for(let j=1;j<=k;j++){const r=realmAt(a.x+(b.x-a.x)*j/k,a.z+(b.z-a.z)*j/k);if(r!==prev){if(bdClosed(prev,r))return 9999;if(!bdFree(prev,r))n+=BD.toll;prev=r;}}}return n;}
 if(BD.ok){
   // checkpoints sit where the roads cross a border: the middle and bottom roads on the two column borders, the castle spurs on the row border; the northern column borders get a gate midway between their castles
   for(const X of[BD.xl,BD.xr]){bdAddGate(1,X,ZM);bdAddGate(1,X,ZB);}
@@ -3801,6 +3807,7 @@ if(BD.ok){
 }
 function bdBack(g){const p=hero.position;if(g.v)p.x=g.x+(p.x<g.x?-1:1)*(BD.gap+9);else p.z=g.z+(p.z<g.z?-1:1)*(BD.gap+9);}
 function bdToll(g){BD.cool=3;const t=BD.toll,mins=BD.passMs/60000;
+  if(bdClosed(g.a,g.b)){const w=dsWar(g.a)?g.a:g.b;showCard('lose','Border closed','You are at war with '+w.name+'. The guards bar the gate and will not let you pass. Make peace at the Summit Hall.',[['Turn back',()=>{bdBack(g);BD.cool=3;}]]);return;}
   showCard('win','Checkpoint',g.a.name+' | '+g.b.name+'. The border guards demand a toll of '+t+' coin. Your pass will last '+mins+' minutes, in both directions. You have '+Math.floor(coin)+' coin.',
     [['Pay '+t+' coin',()=>{if(coin<t){capMsg='Not enough coin: the toll is '+t+'.';capT=4;BD.cool=4;bdBack(g);return;}
         spend(t,'toll');BD.pass[g.key]=Date.now()+BD.passMs;BD.cool=2;capMsg='Toll paid. The barrier lifts. Pass valid for '+mins+' minutes.';capT=5;try{save();}catch(e){}}],
@@ -3810,7 +3817,7 @@ function bdTick(dt){
   const hx=hero.position.x,hz=hero.position.z,now=Date.now();BD.cool=Math.max(0,BD.cool-dt);
   const r=realmAt(hx,hz);if(BD.realm&&r!==BD.realm&&!carOn){capMsg='You cross into '+r.name+'.';capT=3;}BD.realm=r;
   for(const g of BD.gates){
-    const d=Math.hypot(hx-g.x,hz-g.z),ok=bdFree(g.a,g.b)||(BD.pass[g.key]||0)>now;
+    const d=Math.hypot(hx-g.x,hz-g.z),ok=!bdClosed(g.a,g.b)&&(bdFree(g.a,g.b)||(BD.pass[g.key]||0)>now);
     g.lab.visible=d<95;
     if(d<70){const tg=ok&&d<40?1:0;g.open+=Math.max(-dt*1.2,Math.min(dt*1.2,tg-g.open));
       g.arm.rotation[g.v?'x':'z']=(g.v?-1:1)*g.open*1.35;
@@ -3822,6 +3829,133 @@ function bdMap(g,X,Z,big){try{if(!BD.ok)return;g.save();g.strokeStyle='rgba(224,
   g.beginPath();g.moveTo(X(WORLD.x0),Z(BD.z));g.lineTo(X(WORLD.x1),Z(BD.z));g.stroke();g.setLineDash([]);
   const s=big?5:3;g.fillStyle='#f2cf82';g.strokeStyle='#26140a';g.lineWidth=1;for(const t of BD.gates){g.fillRect(X(t.x)-s,Z(t.z)-s,s*2,s*2);g.strokeRect(X(t.x)-s,Z(t.z)-s,s*2,s*2);}
   g.restore();}catch(e){}}
+
+// ===== SUMMIT HALL: a neutral council chamber with a round table and a throne for every ruler. Negotiate peace, declare war, arrange royal marriages =====
+const SUMMIT=97,SUMR=8,SUM={x:-84,z:2};
+const RULERS={crownspire:{t:'King',n:'Agaja'},ironhold:{t:'Kandake',n:'Amanirenas'},valenreach:{t:'Oba',n:'Ewuare'},ashford:{t:'Alaafin',n:'Abiodun'},oakhaven:{t:'Askia',n:'Muhammad'},blackfen:{t:'Ooni',n:'Oranmiyan'}};
+const SPOUSE={crownspire:'Hwanjile',ironhold:'Shanakdakhete',valenreach:'Idia',ashford:'Orompoto',oakhaven:'Kasa',blackfen:'Moremi'};
+const SORDER=['ironhold','crownspire','ashford','oakhaven','blackfen','valenreach']; // clockwise round the table, as they sit on the map
+const DS={},DSI={}; // DS[kingdomId]={s:'peace'|'wed'|'war',sp,t,cd}; DSI = offers waiting from online rulers
+try{Object.assign(DS,JSON.parse(localStorage.getItem('ca-dipl')||'{}'));}catch(e){}
+const dsSave=()=>{try{localStorage.setItem('ca-dipl',JSON.stringify(DS));}catch(e){}};
+const dsSt=q=>(DS[q.id]&&DS[q.id].s)||'none';
+function dsBound(q){const t=dsSt(q);return t==='peace'||t==='wed';}
+function dsWar(q){return dsSt(q)==='war'&&!q.captured;}
+function dsSetWar(q){if(dsSt(q)!=='war'){DS[q.id]={s:'war',t:Date.now()};dsSave();}}
+const sumPeer=q=>Object.values(peers).find(p=>p.seat===q.id&&p.n&&p.n!==dpMe())||null;
+const sumName=q=>{const p=sumPeer(q),r=RULERS[q.id];return p?p.n:r.t+' '+r.n;};
+const sumLeft=q=>{const t=dsSt(q);return t==='peace'?'at peace':t==='wed'?'bound by royal marriage':t==='war'?'at war':'no treaty';};
+// -- exterior: a marble rotunda with a bronze dome, a portico and six pennants, at the realm's crossroads --
+const sumEx=[];
+{const mat=c=>new THREE.MeshLambertMaterial({color:c}),
+  C=(r,h,col,x,y,z,seg,rt)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(rt===undefined?r:rt,r,h,seg||28),mat(col));m.position.set(x,y+h/2,z);scene.add(m);sumEx.push(m);return m;};
+  const X=SUM.x,Z=SUM.z;
+  C(11.5,.4,0xc9bfa6,X,0,Z);C(10.4,.4,0xd8cfb8,X,.4,Z);C(8,7,0xe6dfcc,X,.8,Z);C(8.25,.6,0xf2cf82,X,7.8,Z);
+  {const dm=new THREE.Mesh(new THREE.SphereGeometry(8,24,12,0,Math.PI*2,0,Math.PI/2),mat(0xb8864a));dm.scale.y=.9;dm.position.set(X,8.4,Z);scene.add(dm);sumEx.push(dm);}
+  C(.5,2.6,0xf2cf82,X,15.6,Z,8,0);
+  const zf=Z+SUMR+2.4;
+  for(const o of[-4.5,-1.5,1.5,4.5])C(.55,6.6,0xf0ead8,X+o,.8,zf,14);
+  sumEx.push(box(11.6,.9,3.4,0xe6dfcc,X,7.4,Z+SUMR+1.6),box(12.4,.5,3.8,0xf2cf82,X,8.3,Z+SUMR+1.6),box(3.2,5.4,.3,0x3a2a22,X,.8,Z+SUMR+.15),box(18,.12,5.5,0xc9bfa6,X,0,Z+SUMR+7));
+  SORDER.forEach((id,i)=>{const q=SEATS.find(z=>z.id===id);if(!q)return;const a=i*Math.PI/3+Math.PI/6,px=X+Math.sin(a)*7.6,pz=Z+Math.cos(a)*7.6;
+    const pole=new THREE.Mesh(new THREE.BoxGeometry(.2,4.2,.2),mat(0x6b4a2b));pole.position.set(px,8.6+2.1,pz);scene.add(pole);
+    const fl=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.1,.08),new THREE.MeshLambertMaterial({color:q.color,side:THREE.DoubleSide}));fl.position.set(px+Math.cos(a)*.9,8.6+3.6,pz-Math.sin(a)*.9);fl.rotation.y=a;scene.add(fl);sumEx.push(pole,fl);});
+  colliders.push({x:X,z:Z,hw:6.2,hd:6.2});
+  lantern(scene,X-3.2,3.2,Z+SUMR+4.2,5);lantern(scene,X+3.2,3.2,Z+SUMR+4.2,5);
+  label('Summit Hall',X,19,Z,.8);
+  CELLS.push({x:X,z:Z,m:sumEx});}
+const sumNear=()=>!!home&&!inside&&Math.hypot(hero.position.x-SUM.x,hero.position.z-(SUM.z+SUMR+6))<8;
+function shMark(g,X,Z,r){try{const x=X(SUM.x),z=Z(SUM.z);g.fillStyle='#f2cf82';g.strokeStyle='#26140a';g.lineWidth=2;g.beginPath();g.arc(x,z,r,0,6.283);g.fill();g.stroke();g.fillStyle='#26140a';g.beginPath();g.arc(x,z,r*.4,0,6.283);g.fill();}catch(e){}}
+// -- interior: round table, six thrones, the kingdoms' colours in the floor --
+let sumBuilt=false;const sumRul={},sumPlates={};
+const sumPos=i=>{const a=i*Math.PI/3;return{a,x:6.6*Math.cos(a),z:4.7*Math.sin(a)};}; // i=0 east, then clockwise round the hall
+function sumShell(){if(sumBuilt)return;sumBuilt=true;const bx=900+60*SUMMIT,b=(w,h,d,c,x,y,z,sol)=>box(w,h,d,c,bx+x,y,IZ+z,sol),mat=c=>new THREE.MeshLambertMaterial({color:c});
+  b(HS_X*2,1,HS_Z*2,0xcfc7b3,0,-1,0);b(HS_X*2,1,HS_Z*2,0x3a3350,0,10,0);
+  for(const [w,d,x,z] of[[HS_X*2,2,0,-HS_Z],[HS_X*2,2,0,HS_Z],[2,HS_Z*2,-HS_X,0],[2,HS_Z*2,HS_X,0]])b(w,10,d,0xa89f86,x,0,z);
+  b(3.4,6.4,.3,0x3a2a22,0,0,HS_Z-.95);b(.5,.5,.2,0xf2cf82,1,3,HS_Z-.8);
+  const cyl=(r,h,col,x,y,z,seg,t0,tl)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg||32,1,false,t0||0,tl===undefined?Math.PI*2:tl),mat(col));m.position.set(bx+x,y+h/2,IZ+z);scene.add(m);return m;};
+  const order=SORDER.map(id=>SEATS.find(q=>q.id===id)).filter(Boolean),CH=[];
+  cyl(8.7,.05,0xf2cf82,0,.01,0);
+  order.forEach((q,k)=>{const i=(k+4)%6;cyl(8.4,.06,q.color,0,.03,0,16,Math.PI/3-i*Math.PI/3,Math.PI/3);});
+  cyl(3.6,1.4,0x5a3d26,0,0,0,32);cyl(3.3,.06,0x7a5230,0,1.4,0,32);cyl(1.2,.08,0xf2cf82,0,1.46,0,24);
+  {const cr=new THREE.Mesh(new THREE.ConeGeometry(.5,1.2,4),mat(0xf2cf82));cr.position.set(bx,2.1,IZ);scene.add(cr);}
+  colliders.push({x:bx,z:IZ,hw:2.6,hd:2.6});
+  order.forEach((q,k)=>{const i=(k+4)%6,P=sumPos(i),L=Math.hypot(P.x,P.z),ux=P.x/L,uz=P.z/L,ry=Math.atan2(ux,uz),face=Math.atan2(-ux,-uz);
+    const g=new THREE.Group();g.position.set(bx+P.x,0,IZ+P.z);g.rotation.y=ry;scene.add(g);
+    const part=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);g.add(m);};
+    part(1.8,1,1.8,q.color,0,.5,0);part(1.4,.25,1.4,0x8a2a2a,0,1.12,0);part(1.9,3.8,.35,q.color,0,2.1,.85);part(2.3,.45,.5,0xf2cf82,0,4.15,.85);part(.3,.9,1.5,0xf2cf82,-.95,1.45,0);part(.3,.9,1.5,0xf2cf82,.95,1.45,0);
+    colliders.push({x:bx+P.x,z:IZ+P.z,hw:.9,hd:.9});CH.push({x:P.x,z:P.z,face});
+    const mk=new THREE.Mesh(new THREE.BoxGeometry(.8,.1,.8),mat(q.color));mk.position.set(bx+ux*2.7,1.5,IZ+uz*2.7);scene.add(mk);
+    // the ruler's banner on the back wall, in seating order
+    b(2.2,5,.15,q.color,-8+k*3.2,.8,-HS_Z+1.15);b(2.6,.4,.25,0xf2cf82,-8+k*3.2,5.8,-HS_Z+1.15);
+    const u=makeUnit({tunic:q.color,trim:0xf2cf82},bx+P.x+ux*2.1,IZ+P.z+uz*2.1);u.g.rotation.y=face;sumRul[q.id]=u;
+    sumPlates[q.id]=sumPlate(sumName(q),bx+P.x,5.9,IZ+P.z);});
+  CHAIRS[bx]=CH;
+  {const ring=new THREE.Mesh(new THREE.TorusGeometry(3,.12,6,28),mat(0xf2cf82));ring.rotation.x=Math.PI/2;ring.position.set(bx,8.6,IZ);scene.add(ring);
+   for(let i=0;i<6;i++)lantern(scene,bx+3*Math.cos(i*Math.PI/3),8.1,IZ+3*Math.sin(i*Math.PI/3),5);}
+  for(const x of[-10,10])lantern(scene,bx+x,3.2,IZ+7,5);
+  label('Summit Hall: the council',bx,9.2,IZ+HS_Z-3,.45);}
+function sumPlate(text,x,y,z){const c=document.createElement('canvas');c.width=256;c.height=48;const tx=new THREE.CanvasTexture(c),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false,fog:false}));sp.scale.set(26*.4,4.9*.4,1);sp.position.set(x,y,z);sp.renderOrder=9;scene.add(sp);
+  const set=t=>{if(sp.userData.t===t)return;sp.userData.t=t;const g=c.getContext('2d');g.clearRect(0,0,256,48);g.fillStyle='rgba(34,28,26,.75)';g.fillRect(0,0,256,48);g.fillStyle='#f6e9cf';g.font='22px Georgia';g.textAlign='center';g.fillText(t.length>24?t.slice(0,23)+'.':t,128,31);tx.needsUpdate=true;};set(text);return{sp,set};}
+function sumRefresh(){for(const q of SEATS){const pl=sumPlates[q.id],u=sumRul[q.id];if(!pl)continue;const mine=q===home;pl.set(mine?'Your throne':sumName(q));if(u)u.g.visible=!mine&&!sumPeer(q);}}
+function sumIn(){preDet=detached;if(!detached){detached=true;anc={x:hero.position.x,z:hero.position.z,h:hero.rotation.y};}
+  keep=home;visitFrom=null;inside=true;curHouse={x:SUM.x,z:SUM.z+SUMR+.2,hid:-1};room=SUMMIT;sumShell();sumRefresh();
+  hero.position.set(RX(),0,IZ+HS_Z-7);hero.rotation.y=Math.PI;yaw=0;
+  scene.background.setHex(0x2b2430);scene.fog.color.setHex(0x2b2430);scene.fog.near=25;scene.fog.far=110;
+  capMsg='The Summit Hall. Walk to the round table to open the council.';capT=5;}
+const sumAtTable=()=>{if(!inside||room!==SUMMIT)return false;return Math.hypot(hero.position.x-RX(),hero.position.z-IZ)<8.2;};
+let sumT=0;function sumTick(dt){if(!inside||room!==SUMMIT||!sumBuilt)return;sumT+=dt;if(sumT>2.5){sumT=0;sumRefresh();}}
+// -- the council: choose a kingdom, then treat with its ruler --
+function sumCouncil(){
+  if(!isKing()){showCard('win','Summit Hall','Only a crowned ruler may speak at the council table. Citizens may watch from the floor.',[['Close',()=>{}]]);return;}
+  const btns=SEATS.filter(q=>q!==home).sort((a,b)=>SORDER.indexOf(a.id)-SORDER.indexOf(b.id)).map(q=>[q.name+' · '+sumLeft(q)+(DSI[q.id]?' · offer waiting':''),()=>sumTalk(q)]);
+  btns.push(['Leave the table',()=>{}]);
+  showCard('win','Council','Six thrones ring the table. With whom will you treat?',btns);}
+function sumReply(q,title,text){showCard('win',title,text,[['Continue',()=>sumTalk(q)]]);}
+function sumTalk(q){
+  const peer=sumPeer(q),st=dsSt(q),nm=sumName(q),btns=[],offer=DSI[q.id]&&Date.now()-DSI[q.id].t<300000?DSI[q.id]:null;
+  const peaceCost=st==='war'?50:15,weddCost=40;
+  if(offer){const wed=offer.v==='wed';btns.push([(wed?'Accept royal marriage from ':'Accept peace from ')+offer.n,()=>sumAccept(q,offer)]);btns.push(['Refuse '+offer.n+"'s offer",()=>{news('dp',(wed?'mn|':'pn|')+offer.n);delete DSI[q.id];sumTalk(q);}]);}
+  if(st==='none'||st==='war')btns.push(['Propose peace treaty'+(peer?'':' ('+peaceCost+' coin)'),()=>sumPropose(q,'peace',peaceCost)]);
+  if(st==='peace')btns.push(['Propose royal marriage'+(peer?'':' ('+weddCost+' coin feast)'),()=>sumPropose(q,'wed',weddCost)]);
+  if(st!=='war')btns.push([st==='none'?'Declare war':'Break the '+(st==='wed'?'marriage pact':'treaty')+' and declare war',()=>sumWarAsk(q)]);
+  btns.push(['Back to the table',sumCouncil]);
+  const bits=[nm+' receives you. Your kingdoms are '+sumLeft(q)+(st==='wed'&&DS[q.id].sp?' (your heir weds '+DS[q.id].sp+')':'')+'.'];
+  if(st==='peace'||st==='wed')bits.push('Their borders are open toll-free and neither side may march on the other.');
+  if(st==='war')bits.push('Their borders are closed to you.');
+  if(peer)bits.push('A real ruler sits here: offers go to their court and they answer in their own time.');
+  showCard(st==='war'?'lose':'win',q.name,bits.join(' '),btns);}
+function sumPropose(q,kind,cost){
+  const peer=sumPeer(q),e=DS[q.id]||{};
+  if(peer){news('dp',(kind==='peace'?'pa|':'ma|')+peer.n);logLine('Realm','You sent '+peer.n+' a proposal of '+(kind==='peace'?'a peace treaty':'a royal marriage')+'.');sumReply(q,'Proposal sent',peer.n+' will see your offer the next time they open the council.');return;}
+  if((e.cd||0)>Date.now()){sumReply(q,'Not now',sumName(q)+' will hear no new offer for a little while.');return;}
+  if(coin<cost){sumReply(q,'Cannot afford it','This needs '+cost+' coin. You have '+Math.floor(coin)+'.');return;}
+  const p=kind==='peace'?(dsSt(q)==='war'?.6:.85):.7;
+  if(Math.random()>=p){DS[q.id]=Object.assign(e,{cd:Date.now()+60000});dsSave();sumReply(q,'Refused',sumName(q)+' rejects your '+(kind==='peace'?'offer of peace':'proposal of marriage')+'. Try again in a minute.');return;}
+  spend(cost,kind==='peace'?'tribute':'wedding');
+  if(kind==='peace'){DS[q.id]={s:'peace',t:Date.now()};dsSave();logLine('Realm','A peace treaty is sealed with '+q.name+'. Their borders open toll-free.');sumReply(q,'Treaty sealed',sumName(q)+' signs the treaty of peace. Tribute paid: '+cost+' coin. Your borders are open to each other and war is forbidden until the pact is broken.');}
+  else sumWed(q,cost);}
+function sumWed(q,cost){const nm=sumName(q);DS[q.id]={s:'wed',sp:SPOUSE[q.id],t:Date.now()};dsSave();dpAllies.add(nm);dpSave();eco.loyalty=Math.min(100,eco.loyalty+5);
+  logLine('Realm','Royal wedding! Your heir weds '+SPOUSE[q.id]+' of '+q.name+'. The two houses are allied (+8 coin a day) and your people celebrate (+5 loyalty).');
+  sumReply(q,'Royal wedding','Bells ring in both kingdoms. Your heir weds '+SPOUSE[q.id]+' of '+q.name+'. The houses are now allied: +8 coin a day, war between you is forbidden, and your people celebrate (+5 loyalty).');save();}
+function sumAccept(q,offer){delete DSI[q.id];const wed=offer.v==='wed';
+  if(wed){DS[q.id]={s:'wed',sp:SPOUSE[q.id],t:Date.now()};dpAllies.add(offer.n);dpSave();eco.loyalty=Math.min(100,eco.loyalty+5);}else DS[q.id]={s:'peace',t:Date.now()};
+  dsSave();news('dp',(wed?'my|':'py|')+offer.n);logLine('Realm',wed?'You accepted the royal marriage with '+q.name+'.':'You signed a peace treaty with '+q.name+'.');
+  sumReply(q,wed?'Royal wedding':'Treaty sealed',wed?'The houses are joined. Alliance pay +8 coin a day.':'Peace between your kingdoms. Borders open toll-free.');save();}
+function sumWarAsk(q){const st=dsSt(q),bound=st==='peace'||st==='wed',pen=st==='wed'?15:10;
+  showCard('lose','Declare war?','Declare war on '+q.name+'? '+(bound?'You will break your '+(st==='wed'?'marriage pact':'peace treaty')+' (-'+pen+' loyalty). ':'')+'Their borders and roads close to you, and you may march on their castle.',[['Declare war',()=>sumWar(q,bound,pen)],['Stand down',()=>sumTalk(q)]]);}
+function sumWar(q,bound,pen){const peer=sumPeer(q),was=dsSt(q);
+  if(bound){eco.loyalty=Math.max(0,eco.loyalty-pen);}
+  if(was==='wed'){dpAllies.delete(sumName(q));if(DS[q.id]&&DS[q.id].sp)dpAllies.delete(sumName(q));dpSave();}
+  DS[q.id]={s:'war',t:Date.now()};dsSave();news('war',q.id);if(peer)news('dp','wd|'+peer.n);
+  logLine('Realm','You declared war on '+q.name+'.'+(bound?' Your people whisper of oathbreaking (-'+pen+' loyalty).':''));capMsg='War declared on '+q.name+'. Their borders are closed.';capT=6;save();}
+// online rulers answer through the same news channel the alliances use
+Net.on('news',m=>{if(m.k!=='dp')return;const [v,to]=String(m.s).split('|'),me=dpMe(),who=m.n||'A ruler';if(to!==me)return;
+  const pe=Object.values(peers).find(p=>p.n===who&&p.seat),q=pe&&SEATS.find(z=>z.id===pe.seat);if(!q)return;
+  if(v==='pa'||v==='ma'){DSI[q.id]={v:v==='pa'?'peace':'wed',n:who,t:Date.now()};logLine('Realm',who+' of '+q.name+(v==='pa'?' proposes a peace treaty':' proposes a royal marriage')+'. Answer at the Summit Hall round table.');capMsg=who+' sends a proposal. Visit the Summit Hall.';capT=6;}
+  else if(v==='py'){DS[q.id]={s:'peace',t:Date.now()};dsSave();logLine('Realm',who+' accepts your peace treaty. Borders with '+q.name+' are open toll-free.');}
+  else if(v==='my'){DS[q.id]={s:'wed',sp:SPOUSE[q.id],t:Date.now()};dpAllies.add(who);dpSave();dsSave();eco.loyalty=Math.min(100,eco.loyalty+5);logLine('Realm',who+' accepts! Your heir weds '+SPOUSE[q.id]+' of '+q.name+'. Alliance pay +8 coin a day.');}
+  else if(v==='pn'||v==='mn')logLine('Realm',who+' declines your offer.');
+  else if(v==='wd'){const was=dsSt(q);if(was==='wed')dpAllies.delete(who);DS[q.id]={s:'war',t:Date.now()};dsSave();dpSave();logLine('Realm',who+' of '+q.name+' declares war on you at the council. Their borders are closed.');capMsg=who+' has declared war on you!';capT=6;}});
 
 window.claude?initRegistry():offlineBoot();
 requestAnimationFrame(tick);
