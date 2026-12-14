@@ -3369,7 +3369,7 @@ try{const NN=[[rxEl,'Relic'],[jbEl,'Errand'],[cvEl,'Caravan'],[wrEl,'Wraiths'],[
 }catch(e){}
 
 // ---- Realistic warriors: Ara 3D Gen Maasai model (embedded, ~1 MB, 12.7k tris) replaces the blocky swordsmen nearest the hero; everyone else (and the king) stays blocky ----
-const ARA_MAX=24,ARA_NEAR=110;let araTpl=null,araOn=[],araT=0;
+const ARA_MAX=24,ARA_NEAR=110;let araErr='';const araDbg=document.createElement('div');araDbg.style.cssText='position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);font:10px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 4px;z-index:50;pointer-events:none;max-width:70vw';document.body.appendChild(araDbg);let araTpl=null,araOn=[],araT=0;
 function araGo(r,n,ts){const a=r.acts[n];if(!a)return;a.timeScale=ts||1;if(r.cur===a)return;a.reset().fadeIn(.18).play();if(r.cur)r.cur.fadeOut(.18);r.cur=a;}
 function araIn(u){const m=THREE.SkeletonUtils.clone(araTpl.scene);m.scale.setScalar(1.75);const mix=new THREE.AnimationMixer(m),acts={};
   for(const c of araTpl.anims){const a=mix.clipAction(c);if(c.name==='Sword slash'){a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;}acts[c.name]=a;}
@@ -3377,25 +3377,26 @@ function araIn(u){const m=THREE.SkeletonUtils.clone(araTpl.scene);m.scale.setSca
   u.g.add(m);u.ara={bow,m,mix,acts,cur:null,hid,last:new THREE.Vector3().copy(u.g.position),sw:0,acc:0};araGo(u.ara,cav?'Ride horse (trot)':'Sword idle (guard)',cav?.001:1);araOn.push(u);}
 function araOut(u){const r=u.ara;if(!r)return;u.g.remove(r.m);if(r.bow)u.g.remove(r.bow);r.mix.stopAllAction();r.hid.forEach(o=>o.visible=true);u.ara=null;}
 const _aw=new THREE.Vector3();function araD(u){for(let o=u.g;o;o=o.parent)if(!o.visible)return 1e9;u.g.getWorldPosition(_aw);return Math.hypot(_aw.x-hero.position.x,_aw.z-hero.position.z);}
-function araTick(dt){if(!araTpl)return;
-  araT-=dt;if(araT<=0){araT=.3;araAll=araAll.filter(u=>u.g.parent&&!u.dead);
+function araTick(dt){if(!araTpl){araDbg.textContent='Ara: model not loaded yet'+(araErr?' '+araErr:'');return;}
+  araT-=dt;if(araT<=0){araT=.3;araAll=araAll.filter(u=>!u.dead&&!u.araGone);
     c=araAll.map(u=>[u.araD=araD(u),u]).filter(a=>a[0]<ARA_NEAR).sort((a,b)=>a[0]-b[0]).slice(0,ARA_MAX).map(a=>a[1]);
     araOn=araOn.filter(u=>{if(c.includes(u)&&u.g.parent&&!u.dead)return true;araOut(u);return false;});
-    for(const u of c)if(!u.ara)araIn(u);}
+    for(const u of c)if(!u.ara){try{araIn(u);}catch(e){araErr=(e&&e.message)||String(e);}}
+    const by={};araAll.forEach(u=>{const k=u.kind+(u.ara?'*':'');by[k]=(by[k]||0)+1;});araDbg.textContent='Ara '+araOn.length+'/'+araAll.length+' '+JSON.stringify(by)+(araErr?' ERR '+araErr:'');}
   for(const u of araOn){const r=u.ara,p=u.g.position,v=Math.hypot(p.x-r.last.x,p.z-r.last.z)/Math.max(dt,.001);r.last.copy(p);
     if(r.sw>0)r.sw-=dt;else if(u.sw>0||(u.kind==='sword'&&u.aR&&Math.abs(u.aR.rotation.x)>.9)){r.sw=.9;const a=r.acts['Sword slash'];if(a){a.reset().setEffectiveWeight(1).fadeIn(.1).play();if(r.cur&&r.cur!==a)r.cur.fadeOut(.1);r.cur=a;}}
     if(r.sw<=0){if(u.kind==='cavalry')araGo(r,'Ride horse (trot)',v>.6?Math.min(2,v/6+.4):.001);else if(v>5)araGo(r,'Run',Math.max(.7,Math.min(2.2,v/8)));else if(v>.6)araGo(r,'Walk',Math.max(.7,Math.min(1.6,v/2.6)));else araGo(r,'Sword idle (guard)',1);}
     r.acc+=dt;if((u.araD||0)<45||r.acc>=.1){r.mix.update(r.acc);r.acc=0;}}} // far warriors animate at 10 fps to save heat
 (function(){try{
   const el=document.getElementById('ara-glb');if(!el)return;
-  const ld=(src,ok)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>dbg('Ara warriors: '+src+' unavailable, keeping blocky warriors');document.head.appendChild(sc);};
+  const ld=(src,ok)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>{araErr='script blocked: '+src.split('/').pop();dbg(araErr);};document.head.appendChild(sc);};
   ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',()=>ld('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js',()=>{try{
     const bin=atob(el.textContent.trim()),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(u8.buffer,'',gltf=>{
       gltf.scene.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=true;const old=o.material,nm=new THREE.MeshLambertMaterial({map:old.map||null,color:old.color?old.color.clone():0xffffff,transparent:!!old.transparent,alphaTest:old.alphaTest||(old.transparent?.35:0),side:old.side,depthWrite:!old.transparent||old.alphaTest>0});nm.skinning=true;o.material=nm;});
       araTpl={scene:gltf.scene,anims:gltf.animations};
-    },e=>dbg('Ara parse error: '+(e&&e.message||e)));
-  }catch(e){dbg('Ara error: '+e.message);}}));
+    },e=>{araErr='parse '+(e&&e.message||e);dbg('Ara parse error: '+araErr);});
+  }catch(e){araErr='load '+e.message;dbg('Ara error: '+e.message);}}));
 }catch(e){dbg('Ara setup: '+e.message);}})();
 window.claude?initRegistry():offlineBoot();
 requestAnimationFrame(tick);
