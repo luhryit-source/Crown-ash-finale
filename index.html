@@ -418,7 +418,12 @@ for(const s of SEATS){
   };
   for(const a of[-40,40])for(const b of[-30,30])tower(a,b,8,16);
   tower(-10.5,30,7,13);tower(10.5,30,7,13);
-  box(22,18,16,stone,X,0,Z-18,true);roof(22,9,KPof(s)?KPof(s).arch.thatch:s.color,X,18,Z-18);snowCap(scene,22,9,X,18,Z-18);
+  box(22,18,16,stone,X,0,Z-18,true);
+  if(s.id==='ashford'){const c=document.createElement('canvas');c.width=1024;c.height=192;const g=c.getContext('2d'); // palace name over the upper windows
+    g.fillStyle='#2b1a10';g.fillRect(0,0,1024,192);g.strokeStyle='#f2cf82';g.lineWidth=12;g.strokeRect(14,14,996,164);
+    g.fillStyle='#ffe3a0';g.font='bold 112px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('AAFIN OYO',512,102,940);
+    const t=new THREE.CanvasTexture(c);t.anisotropy=4;const sg=new THREE.Mesh(new THREE.PlaneGeometry(15,2.8),new THREE.MeshBasicMaterial({map:t}));
+    sg.position.set(X,16,Z-18+8.3);sg.userData.noShadow=true;scene.add(sg);}roof(22,9,KPof(s)?KPof(s).arch.thatch:s.color,X,18,Z-18);snowCap(scene,22,9,X,18,Z-18);
   for(const wx of[-7,-3.5,3.5,7])for(const wy of[7,12.5])pane(scene,1.3,2,X+wx,wy,Z-9.9);
   for(const wx of[-10.5,10.5])pane(scene,1.2,2,X+wx,8,Z+33.6);
   for(const [lx,lz] of[[-5.5,32.5],[5.5,32.5],[-4,-8.5],[4,-8.5],[-25,-4],[25,-4],[-18,18],[18,18]]){
