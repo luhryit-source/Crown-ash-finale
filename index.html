@@ -2142,7 +2142,7 @@ function fsAct(){
 const mkEl=document.createElement('div');mkEl.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,360px);max-height:78vh;overflow:auto;background:rgba(34,28,26,.96);border:1px solid #f2cf82;border-radius:12px;padding:10px;z-index:40;display:none;font-size:13px;touch-action:pan-y;color:#f6e9cf';document.body.appendChild(mkEl);
 function mkRender(){mkEl.innerHTML='';const E=(t,tx,par,st)=>{const e=document.createElement(t);if(tx!=null)e.textContent=tx;if(st)e.style.cssText=st;(par||mkEl).appendChild(e);return e;},B=(tx,fn,par,dis)=>{const b=E('button',tx,par,'margin:2px;padding:4px 7px;font:inherit');b.disabled=!!dis;b.addEventListener('click',()=>{fn();save();mkRender();});return b;};
   const mi=mktAt(),pr=pc&&pc.res&&Date.now()<pc.t0+2*pc.dur;
-  E('b',mi>=0?'Market of '+SEATS[mi].name+' (specialty: '+specOf(mi)+')':'Goods and caravan',null,'color:#f2cf82;font-size:15px');B('Close',()=>{mkEl.style.display='none';},E('span',null,null,'float:right'));
+  E('b',mi>=0?'Market of '+SEATS[mi].name+' (specialty: '+specOf(mi)+')':'Goods and caravan',null,'color:#f2cf82;font-size:15px');E('button','Close ✕',E('span',null,null,'float:right'),'margin:2px;padding:8px 12px;font:inherit').addEventListener('click',()=>{mkEl.style.display='none';});
   E('div','Coin '+Math.floor(coin)+' | pack '+bagN()+'/'+capN()+(pc?' (personal caravan)':''),null,'margin:4px 0');
   if(mi<0)E('div','Stand near a castle or the Royal Caravan to trade.',null,'color:#d0a070;margin-bottom:4px');
   for(const[g,n]of GD){const r=E('div',null,null,'display:flex;align-items:center;gap:4px;margin:2px 0'),p=mi>=0?gPrice(mi,g):0;E('span',n+' x'+bag[g]+(mi>=0?' @'+p:''),r,'flex:1');
@@ -2887,6 +2887,35 @@ function trainTick(dt){
       u.g.rotation.y=Math.atan2(-Math.sin(a)*10,Math.cos(a)*9.5);walk=Math.sin(a*11)*.7;arm=Math.abs(Math.cos(a))>.85?-1.4:-.3;}
     u.aR.rotation.x=arm;u.lL.rotation.x=walk;u.lR.rotation.x=-walk;}
 }
+// ---- first quest: teaches new players one step at a time, paying coin for each ----
+let tut=0,tutStart=null,tutJobs=0,tutShown=-1;
+try{tut=Number(localStorage.getItem('ca_tut'))||0;}catch(e){}
+const tutBox=document.createElement('div');tutBox.style.cssText='position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 128px);width:min(230px,58vw);background:rgba(34,28,26,.94);border:2px solid #f2cf82;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.35;color:#fff;z-index:3;display:none';document.body.appendChild(tutBox);
+{const st=document.createElement('style');st.textContent='body.tut #dec,body.tut #feed{display:none!important}#feed{bottom:calc(env(safe-area-inset-bottom,0px) + 240px)!important}';document.head.appendChild(st);}
+const tutText=document.createElement('div');tutBox.appendChild(tutText);
+const tutGo=(x,z,name)=>{nav={name,get:()=>({x,z})};};
+const tutDist=(x,z)=>inside?1e9:Math.hypot(hero.position.x-x,hero.position.z-z);
+const TUT=[ // [instruction, coin, done?, arrow]
+ ['Welcome! Drag the round stick at the bottom left to walk.',10,()=>Math.hypot(hero.position.x-tutStart.x,hero.position.z-tutStart.z)>10],
+ ['Run your first errand. Follow the arrow. Errands pay coin and keep your Duty up.',25,()=>jbN>tutJobs,()=>{if(jb)navTo({name:JBS[jb.role][0]+' errand'});}],
+ ['Far to walk? Open Menu (top right) and tap Call carriage.',15,()=>carOn||!!(car.go&&car.go.call)],
+ ['See your army train. Follow the arrow to the yard inside your castle.',20,()=>tutDist(home.cx-20,home.cz)<15,()=>tutGo(home.cx-20,home.cz,'Training ground')],
+ ['Take a rest. Follow the arrow to the village bench and tap Sit (or Sleep at any bed).',20,()=>!!resting,()=>tutGo(home.cx-41,home.cz+88,'Village bench')]];
+function tutSet(n){tut=n;tutShown=-1;tutStart=null;clearNav();try{localStorage.setItem('ca_tut',n);}catch(e){}}
+const tutBtn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='margin:6px 6px 0 0;padding:4px 8px;border-radius:6px;border:1px solid #f2cf82;background:transparent;color:#f2cf82;font-size:12px';b.addEventListener('click',f);tutBox.appendChild(b);};
+tutBtn('Show arrow',()=>{tutShown=-1;});
+tutBtn('Skip step',()=>tutSet(tut+1));
+tutBtn('Skip all',()=>tutSet(TUT.length));
+{const b=document.createElement('button');b.textContent='How to play';b.addEventListener('click',()=>{document.getElementById('menu').style.display='none';tutSet(0);});const hb=document.getElementById('home');hb.parentNode.insertBefore(b,hb);}
+function tutTick(){
+  const on=!!home&&tut<TUT.length;tutBox.style.display=on?'':'none';document.body.classList.toggle('tut',on);
+  if(!on)return;
+  const [text,pay,done,arrow]=TUT[tut];
+  if(!tutStart){tutStart={x:hero.position.x,z:hero.position.z};tutJobs=jbN;}
+  if(tutShown!==tut&&(!arrow||tut!==1||jb)){tutShown=tut;tutText.textContent='Step '+(tut+1)+' of '+TUT.length+' (+'+pay+' coin): '+text;if(arrow)arrow();}
+  if(done()){const last=tut===TUT.length-1,total=pay+(last?100:0);earn(total,'errand');sfx('hit',hero.position.x,hero.position.z);
+    capMsg=last?'First quest complete! +'+total+' coin. Now follow the Royal Decree to rise in rank.':'Well done! +'+total+' coin.';capT=6;tutSet(tut+1);save();}
+}
 function tick(now){
   requestAnimationFrame(tick);
   if(PHONE&&now-last<31)return; // 30 frames a second on phones
@@ -2917,7 +2946,7 @@ function tick(now){
     cam.lookAt(hx,2.6,hz);}
   if(FX.shake>0){cam.position.x+=(Math.random()-.5)*FX.shake;cam.position.y+=(Math.random()-.5)*FX.shake;}
   cape.rotation.x+=((legL.rotation.x?.4:.04)-cape.rotation.x)*Math.min(1,dt*6);
-  ride();riverTick(dt);birdTick(dt);fishTick(dt);fcTick(dt);trainTick(dt);
+  ride();riverTick(dt);birdTick(dt);fishTick(dt);fcTick(dt);trainTick(dt);tutTick();
   if(home){const k=Math.hypot(joy.x,joy.y)+(keys.w||keys.a||keys.s||keys.d?1:0);restTick(k);}
   offBtn.style.display=home&&mounted&&!inside&&!carOn?'':'none';
   unitMat.emissive.setScalar(night*.16);royal.emissive.setHex(home?home.color:0).multiplyScalar(night*.18);
