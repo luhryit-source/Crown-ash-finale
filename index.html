@@ -2833,6 +2833,7 @@ function restSpots(){
   const L=[],sit=(x,z,top,face)=>L.push({x,z,top,face}),bed=(cx,cz,r=0)=>L.push({x:cx+Math.sin(r)*2,z:cz+Math.cos(r)*2,cx,cz,top:1.4,face:r,bed:true});
   for(const d of decor)if(d.type==='bed')bed(d.x,d.z,d.rot||0);
   if(inside){if(room===WARD)WBEDS.forEach(b=>bed(RX()+b,IZ-5));else if(room>=10){sit(RX()-6,IZ+2,1.2,Math.PI);sit(RX()-6,IZ-4,1.2,0);bed(RX()+7.5,IZ+3.4,-Math.PI/2);} // the house's own bed
+    if(room===1&&isKing()){bed(RX(),IZ-8);Object.assign(L[L.length-1],{top:1.9,reach:5});}
     for(const c of CHAIRS[RX()]||[])sit(RX()+c.x,IZ+c.z,1.3,c.face);}
   else for(const q of SEATS){const X=q.cx,Z=q.cz;
     if(q.throne)sit(q.throne.x,q.throne.z,.8,Math.PI);
@@ -2840,7 +2841,7 @@ function restSpots(){
     sit(X-44.8,Z+90,.7,Math.PI/2);sit(X-37.2,Z+90,.7,-Math.PI/2);sit(X-41,Z+86.2,.7,0);}
   return L;
 }
-const nearRest=()=>restSpots().find(r=>Math.hypot(hero.position.x-(r.bed?r.cx:r.x),hero.position.z-(r.bed?r.cz:r.z))<(r.bed?4:2.6));
+const nearRest=()=>restSpots().find(r=>Math.hypot(hero.position.x-(r.bed?r.cx:r.x),hero.position.z-(r.bed?r.cz:r.z))<(r.bed?r.reach||4:2.6));
 function restEnd(back){if(!resting)return;hero.rotation.set(0,hero.rotation.y,0,'XYZ');hero.position.y=0;legL.rotation.x=legR.rotation.x=0;
   if(back){hero.position.x=resting.from.x;hero.position.z=resting.from.z;}resting=null;}
 restBtn.addEventListener('click',()=>{if(resting){restEnd(true);return;}const r=nearRest();if(r){resting=Object.assign({from:{x:hero.position.x,z:hero.position.z}},r);if(r.bed&&inOwnHouse()&&!isKing()){capMsg=needs.rest>=100?'You are already rested.':'You lie down. Rest is recovering.';capT=3;}}});
@@ -2886,6 +2887,7 @@ function tick(now){
   if(firstPerson){cam.position.set(hx,2.7,hz);cam.rotation.order='YXZ';cam.rotation.set(-pitch+0.15,yaw,0);}
   else{const dist=inside?7:11,cp=Math.cos(pitch),sp=Math.sin(pitch);
     cam.position.set(hx+Math.sin(yaw)*dist*cp,2.6+sp*dist+2,hz+Math.cos(yaw)*dist*cp);
+    if(inside&&room===1&&resting)cam.position.y=Math.min(cam.position.y,5.6); // stay under the bed canopy
     if(inside&&room>=10){cam.position.x=Math.max(RX()-HS_X+.9,Math.min(RX()+HS_X-.9,cam.position.x));cam.position.z=Math.max(IZ-HS_Z+.9,Math.min(IZ+HS_Z-.9,cam.position.z));cam.position.y=Math.min(cam.position.y,9);}
     cam.lookAt(hx,2.6,hz);}
   if(FX.shake>0){cam.position.x+=(Math.random()-.5)*FX.shake;cam.position.y+=(Math.random()-.5)*FX.shake;}
